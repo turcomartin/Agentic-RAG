@@ -1963,3 +1963,22 @@ a.file-row[aria-current="true"]:hover {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Caret at the end of an answer while it streams in. */
+.markdown.streaming > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  border-radius: 2px;
+  background: var(--accent-strong);
+  animation: caret-blink 1s steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .markdown.streaming > :last-child::after { animation: none; }
+}

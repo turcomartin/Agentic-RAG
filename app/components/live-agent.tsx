@@ -10,10 +10,14 @@ type StreamEvent =
   | { type: "session"; id: string }
   | { type: "status"; text: string }
   | { type: "step"; id: string; tool: string; target: string; state: "running" | "done" | "error"; detail?: string }
-  | { type: "text"; text: string }
+  | { type: "text_delta"; id: string; index: number; text: string }
+  | { type: "text"; id: string; text: string }
   | { type: "file_created"; path: string }
   | { type: "error"; message: string }
   | { type: "done" };
+
+/** One agent message: streamed as a preview, then replaced by the final text. */
+type Segment = { id: string; parts: string[]; final: boolean };
 
 type Step = { id: string; tool: string; target: string; state: "running" | "done" | "error"; detail?: string };
 
@@ -23,7 +27,7 @@ export type LiveTurn = {
   files: string[];
   status: string;
   steps: Step[];
-  text: string[];
+  segments: Segment[];
   created: string[];
   error?: string;
   done: boolean;
@@ -51,7 +55,7 @@ export function useAgentChat({ title, onFileCreated }: { title: string; onFileCr
       const id = Date.now();
       setTurns((prev) => [
         ...prev,
-        { id, message, files: context, status: "Thinking", steps: [], text: [], created: [], done: false },
+        { id, message, files: context, status: "Thinking", steps: [], segments: [], created: [], done: false },
       ]);
       setRunning(true);
       const controller = new AbortController();
@@ -72,8 +76,22 @@ export function useAgentChat({ title, onFileCreated }: { title: string; onFileCr
               return { ...t, steps: exists ? t.steps.map((s) => (s.id === ev.id ? step : s)) : [...t.steps, step] };
             });
             break;
+          case "text_delta":
+            update(id, (t) => {
+              const seg = t.segments.find((s) => s.id === ev.id);
+              if (seg?.final) return t;
+              const parts = [...(seg?.parts ?? [])];
+              parts[ev.index] = (parts[ev.index] ?? "") + ev.text;
+              const next: Segment = { id: ev.id, parts, final: false };
+              return { ...t, segments: seg ? t.segments.map((s) => (s.id === ev.id ? next : s)) : [...t.segments, next] };
+            });
+            break;
           case "text":
-            update(id, (t) => ({ ...t, text: [...t.text, ev.text] }));
+            update(id, (t) => {
+              const next: Segment = { id: ev.id, parts: [ev.text], final: true };
+              const exists = t.segments.some((s) => s.id === ev.id);
+              return { ...t, segments: exists ? t.segments.map((s) => (s.id === ev.id ? next : s)) : [...t.segments, next] };
+            });
             break;
           case "file_created":
             update(id, (t) => ({ ...t, created: [...t.created, ev.path] }));
@@ -151,7 +169,11 @@ const TOOL_TONE: Record<string, Tone> = {
 
 export function LiveAgentTurn({ turn, toneFor }: { turn: LiveTurn; toneFor: (key: string) => Tone }) {
   const active = !turn.done;
-  const answer = turn.text.join("\n\n");
+  const answer = turn.segments
+    .map((s) => s.parts.filter(Boolean).join("\n\n"))
+    .filter(Boolean)
+    .join("\n\n");
+  const streaming = active && turn.segments.some((s) => !s.final);
   return (
     <>
       <UserMessage files={turn.files.map((key) => ({ name: baseName(key), tone: toneFor(key) }))}>{turn.message}</UserMessage>
@@ -204,7 +226,7 @@ export function LiveAgentTurn({ turn, toneFor }: { turn: LiveTurn; toneFor: (key
           </details>
         )}
         {answer && (
-          <div className="prose markdown rise">
+          <div className={streaming ? "prose markdown streaming" : "prose markdown rise"} aria-busy={streaming}>
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
           </div>
         )}

@@ -15,7 +15,10 @@ export type AgentStreamEvent =
   | { type: "session"; id: string }
   | { type: "status"; text: string }
   | { type: "step"; id: string; tool: string; target: string; state: "running" | "done" | "error"; detail?: string }
-  | { type: "text"; text: string }
+  /** Live preview of an agent message; best effort, may stop early. */
+  | { type: "text_delta"; id: string; index: number; text: string }
+  /** The complete message; replaces any preview with the same id. */
+  | { type: "text"; id: string; text: string }
   | { type: "file_created"; path: string }
   | { type: "error"; message: string }
   | { type: "done" };
@@ -134,7 +137,8 @@ export async function runAgentTurn(opts: {
   opts.emit({ type: "session", id: sessionId });
 
   // Stream first, then send, so no early events are missed.
-  const stream = await api.beta.sessions.events.stream(sessionId);
+  // Opt in to live previews so text streams while the model writes it.
+  const stream = await api.beta.sessions.events.stream(sessionId, { event_deltas: ["agent.message"] });
   const onAbort = () => {
     api.beta.sessions.events
       .send(sessionId!, { events: [{ type: "user.interrupt" }] })
@@ -156,11 +160,18 @@ export async function runAgentTurn(opts: {
         case "agent.thinking":
           opts.emit({ type: "status", text: "Thinking" });
           break;
-        case "agent.message":
-          for (const block of event.content) {
-            if (block.type === "text" && block.text) opts.emit({ type: "text", text: block.text });
+        case "event_delta":
+          if (event.delta.type === "content_delta" && event.delta.content.type === "text" && event.delta.content.text) {
+            opts.emit({ type: "text_delta", id: event.event_id, index: event.delta.index ?? 0, text: event.delta.content.text });
           }
           break;
+        case "agent.message": {
+          const text = event.content
+            .flatMap((b) => (b.type === "text" && b.text ? [b.text] : []))
+            .join("\n\n");
+          opts.emit({ type: "text", id: event.id, text });
+          break;
+        }
         case "agent.custom_tool_use": {
           if (handled.has(event.id)) break;
           handled.add(event.id);

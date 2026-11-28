@@ -1,62 +1,73 @@
-# Agentic RAG
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lupi-wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/brand/lupi-wordmark.svg">
+    <img alt="Lupi" src="docs/brand/lupi-wordmark.svg" width="220">
+  </picture>
+</p>
 
-A file system you can talk to. Agentic RAG lets you manage a collection of folders and files and explore them through a chat interface modeled on Claude.
+<h3 align="center">Agentic RAG: a file library you explore by chat</h3>
 
-Instead of embedding everything into a vector store and hoping the right chunks come back, an agent navigates the file system the way a person would: it lists folders, opens files, searches, follows references, and then answers with citations to the files it read.
+**Lupi** is a file library that you can talk to. You keep folders and files in it. Then you ask questions in a chat. A Claude agent on [Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) finds and reads the files, and answers with citations.
 
-## Goals
+There is no vector store. The agent uses the file system like a person: it lists folders, opens files, searches, and follows references.
 
-- **Manage a file system.** Create, upload, rename, move, and delete folders and files from the UI.
-- **Explore it by chatting.** Ask questions in a Claude-style conversation, and the agent uses tools to find and read what it needs.
-- **Show the work.** Every answer shows which files the agent opened and links back to the source.
-- **Stay simple.** The file system is the index. No mandatory embedding pipeline.
+<p align="center">
+  <img src="docs/images/files.png" alt="Files screen" width="32%">
+  <img src="docs/images/chat-citations.png" alt="Chat with tool steps and citations" width="32%">
+  <img src="docs/images/chat-chart.png" alt="Chat answer with a chart" width="32%">
+</p>
+
+## Features
+
+**File library**
+- Browse folders in a tree, list or grid view.
+- Search file names and file contents.
+- Create folders and text files. Upload files and whole folders.
+- Drag and drop between folders and to Trash.
+- Rename inline (double-click or F2). Sort. Copy. Star.
+- Recent, Starred and Trash sections. Restore from Trash.
+
+**File viewer**
+- Markdown, CSV tables, source code with line numbers (cited lines are highlighted), PDF pages, images.
+- Extracted text of Word, Excel and PowerPoint files.
+
+**Chat**
+- Streaming answers with visible tool steps (each folder listed, each file read).
+- Citations open the file at the cited lines or PDF page.
+- `@` mentions add files to the context. Each file goes to the agent only once per session.
+- Model choice per chat: Sonnet 5.5 (default) or Opus 5.5.
+- Vega-Lite charts in answers, with a table view and CSV download.
+- Saved chat history. Reopen a chat and continue it.
+- Import sessions from the Claude Platform.
+- After an agent update, an old chat moves to a new session automatically (the chat shows a short note).
+
+**Document types the agent reads**
+- Text, code, CSV and JSON.
+- PDF and images (sent to Claude as document and image blocks).
+- Word (.docx), Excel (.xlsx) and PowerPoint (.pptx). The server extracts their text.
 
 ## How it works
 
 ```
 ┌──────────────┐     message      ┌──────────────┐    tool calls    ┌──────────────┐
-│   Chat UI    │ ───────────────▶ │    Agent     │ ───────────────▶ │ File system  │
-│ (Claude-like)│ ◀─────────────── │   (Claude)   │ ◀─────────────── │   (folders   │
-└──────────────┘  answer + cites  └──────────────┘   file contents  │  and files)  │
-                                                                    └──────────────┘
+│   Chat UI    │ ───────────────▶ │    Agent     │ ───────────────▶ │ File library │
+│  (browser)   │ ◀─────────────── │   (Claude)   │ ◀─────────────── │  (library/)  │
+└──────────────┘  answer + cites  └──────────────┘   file contents  └──────────────┘
 ```
 
-The agent runs a tool-use loop with a small set of file-system tools:
+Anthropic runs the agent loop. The tools are custom tools. They run on this server, on the local library folder. Files leave your machine only when the agent reads them.
 
-| Tool          | Purpose                                     |
-| ------------- | ------------------------------------------- |
-| `list_dir`    | List the contents of a folder               |
-| `read_file`   | Read a file, or a line range within it      |
-| `search`      | Full-text or pattern search across files    |
-| `file_info`   | Size, type, and modified date for a path    |
-| `render_chart`| Show a Vega-Lite chart (line, bar, histogram, box plot, pie, scatter, heatmap, layered) inside the answer |
+| Tool           | Purpose                                                                 |
+| -------------- | ----------------------------------------------------------------------- |
+| `list_dir`     | List the contents of a folder                                           |
+| `read_file`    | Read a file or a line range (text, PDF, image, Office)                 |
+| `search`       | Full-text or pattern search across files                                |
+| `file_info`    | Size, type and modified date of a path                                  |
+| `write_file`   | Create a new `.md`, `.csv`, `.txt` or `.json` file (never overwrites)   |
+| `render_chart` | Show a Vega-Lite chart in the answer                                    |
 
-`read_file` reads text, code, CSV and JSON; PDFs and images (sent to Claude as document and image blocks); and Word, Excel and PowerPoint files (their text is extracted on the server, because the API does not accept those formats).
-
-Write operations (create, move, delete) are available from the UI and can optionally be exposed to the agent behind a confirmation step.
-
-Writing is limited to `write_file`, which only creates new `.md`, `.csv`, `.txt` or `.json` files (it never overwrites). Move and delete stay in the UI.
-
-## Planned features
-
-- [x] File browser sidebar with folder tree
-- [x] Upload files (text, Markdown, PDF, code, images), create folders and text files, rename, move, star, delete to Trash and restore
-- [x] Claude-style chat with streaming responses
-- [x] Visible tool calls: see each folder listed and file read
-- [x] Citations that open the referenced file at the cited lines
-- [x] Conversation history (saved on the server, reopen and continue a chat)
-- [x] `@` mentions in the composer to add files to the context
-- [x] Drag and drop files and folders between folders (and onto Trash); inline rename (double-click or F2); sort; copy; folder upload
-- [x] Read PDFs, images, Word, Excel and PowerPoint files in chat
-- [x] Model choice per chat: Sonnet 5.5 (default) or Opus 5.5
-- [x] Charts inside answers, with a table view and CSV download
-- [ ] Optional semantic search for large collections
-
-## Status
-
-A React Router (framework mode) app implementing the **Lupi** design — a Files screen and an Agent chat screen, light and dark themes, phone layout for the chat.
-
-The chat is backed by a **Claude agent on [Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview)** (beta). Anthropic runs the agent loop; the file tools above are custom tools that run on this server against the local `library/` folder, so files never leave your machine except for what the agent reads. The Files screen works on the same `library/` folder. App state (saved chats, trash, stars) is kept in `LUPI_DATA_DIR` (default `.lupi-data/`), outside the library, so the agent never sees it.
+Move, rename and delete are only in the UI. The agent cannot see hidden files or files outside the library.
 
 ## Getting started
 
@@ -69,47 +80,86 @@ npm run agent:setup    # creates the agent + environment, writes their IDs to .e
 npm run dev            # http://localhost:5173
 ```
 
-`.env` is git-ignored and only read on the server; the key never reaches the browser. Re-run `npm run agent:setup` after changing `app/.server/agent-definition.ts` to publish a new agent version. **Existing installs must re-run it once** to get the `render_chart` tool, the new `read_file` description and the Sonnet 5.5 default. Then restart the server. Saved chats on an older agent version move to a new session on their next message (the chat shows a short note), and Settings warns when the deployed agent doesn't match `agent-definition.ts`.
+> [!IMPORTANT]
+> Run `npm run agent:setup` again after each change to `app/.server/agent-definition.ts`, then restart the server.
+> **Existing installs must run it once after this update** to get the current tools and the Sonnet 5.5 default. Settings shows a warning when the deployed agent does not match `agent-definition.ts`.
 
-Each chat runs on Sonnet 5.5 unless you pick Opus 5.5 in the chat header. A Managed Agents session keeps one model, so switching model mid-chat starts a new session that receives the earlier turns as text.
-
-Each conversation is one agent session with a spending cap (`LUPI_SESSION_BUDGET_CENTS`, default 200 = $2). Point `LUPI_LIBRARY_DIR` at another folder to chat with your own files. The agent can't read hidden files or anything outside that folder.
+Production build:
 
 ```bash
-npm run typecheck
 npm run build && npm start
 ```
 
-### Routes
+## Configuration
 
-| Path                     | Screen                                                       |
-| ------------------------ | ------------------------------------------------------------ |
-| `/files`                 | File browser. `?path=` opens a folder, `?file=` selects a file, `?view=grid` switches view, `?q=` searches names and contents, `?section=recent\|starred\|trash` |
-| `/files/view?path=`      | File viewer (Markdown, CSV table, source with line numbers, images, PDF). `&lines=10-12` highlights cited lines |
-| `/settings`              | Agent and storage configuration (read only)                  |
-| `/agent`                 | Redirects to the latest conversation                         |
-| `/agent/churn-findings`  | Example chat with visible tool steps; new messages go to the live agent |
-| `/agent/survey-q2-vs-q3` | Chat with an inline comparison table                         |
-| `/agent/new`             | Empty conversation                                           |
-| `POST /api/agent`        | Runs one agent turn; streams NDJSON events (steps, text, created files) |
-| `POST /api/files`        | File operations from the UI (`intent`: new-folder, new-file, upload, rename, move, trash, restore, purge, empty-trash, star) |
-| `GET /api/files/raw`     | A file's bytes for previews and downloads                    |
-| `PUT/DELETE /api/chats/:id` | Save or delete a conversation                             |
+Set these in `.env` (see `.env.example`). `.env` is git-ignored and read only on the server. The key never goes to the browser.
 
-### Layout
+| Variable                    | Default        | Purpose                                                         |
+| --------------------------- | -------------- | --------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`         | —              | Anthropic API key (required)                                    |
+| `LUPI_AGENT_ID`             | —              | Managed Agents agent. Written by `npm run agent:setup`          |
+| `LUPI_ENVIRONMENT_ID`       | —              | Managed Agents environment. Written by `npm run agent:setup`    |
+| `LUPI_SESSION_BUDGET_CENTS` | `200` ($2)     | Spending cap per chat session, in US cents                      |
+| `LUPI_LIBRARY_DIR`          | `library`      | Folder the agent reads and writes                               |
+| `LUPI_DATA_DIR`             | `.lupi-data`   | App state (saved chats, trash, stars). Outside the library      |
+
+A Managed Agents session keeps one model. If you change the model in a chat, a new session starts and gets the earlier turns as text.
+
+## Security
+
+> [!WARNING]
+> The app has **no login**. Anyone who can open it can read, change and delete your files, and spend your API credit. Run it only on `localhost` or behind your own authentication.
+
+## Routes
+
+| Path                        | Screen                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `/`                         | Redirects to `/files`                                                                                    |
+| `/files`                    | File browser. `?path=` opens a folder, `?file=` selects a file, `?view=grid`, `?q=` searches, `?section=recent\|starred\|trash` |
+| `/files/view?path=`         | File viewer. `&lines=10-12` highlights cited lines                                                       |
+| `/settings`                 | Agent and storage configuration (read only), agent version check                                         |
+| `/agent`                    | Redirects to the latest chat                                                                             |
+| `/agent/new`                | New chat. `?context=` adds files to the context                                                          |
+| `/agent/:chatId`            | A saved chat (or an example chat)                                                                        |
+| `/agent/import`             | Import sessions from the Claude Platform                                                                 |
+| `POST /api/agent`           | Runs one agent turn. Streams NDJSON events (steps, text, charts, created files)                           |
+| `POST /api/files`           | File operations (`intent`: new-folder, new-file, upload, rename, copy, move, trash, restore, purge, empty-trash, star) |
+| `GET /api/files/raw`        | A file's bytes for previews and downloads                                                                |
+| `PUT/DELETE /api/chats/:id` | Save or delete a chat                                                                                    |
+
+## Layout
 
 ```
 app/
-  root.tsx            # document shell, fonts, theme bootstrap
-  routes.ts           # route config
-  .server/            # agent definition, Managed Agents session loop, library tools (server only)
-  routes/             # files, agent layout (nav rail), agent chat, api.agent
-  components/         # icons, logo, theme toggle, file navigator, transcripts, live agent
-  data/               # mock Files data and example conversations
-library/              # sample files the agent works on
-scripts/setup-agent.ts  # creates/updates the agent and environment
-  app.css             # design tokens (light + dark) and styles
+  root.tsx              # document shell, fonts, theme bootstrap
+  routes.ts             # route config
+  app.css               # design tokens (light + dark) and styles
+  .server/              # server only: agent definition and version, session loop,
+                        #   library tools, document extraction, chats, platform import
+  routes/               # files, file viewer, settings, agent layout + chat, import, API routes
+  components/           # icons, logo, theme toggle, file navigator, dialogs, transcripts, live agent, chart
+  data/                 # example chats, mock library data, chart spec checks
+docs/brand/             # logo SVG files
+library/                # sample files the agent works on
+scripts/                # agent setup, Playwright evidence scripts, mock Anthropic API
+tests/                  # node:test unit tests and fixtures
 ```
+
+## Scripts and tests
+
+```bash
+npm test             # unit tests (node:test)
+npm run typecheck    # route types + tsc
+```
+
+Playwright evidence scripts in `scripts/`. They run against a dev server and **stub the agent** (no API key needed). See the header of each file for the exact commands.
+
+- `e2e-evidence.cjs`: files, viewer, chat, citations, history.
+- `e2e-evidence-2.cjs`: drag and drop, inline rename, sort, copy, folder upload, Office files, model choice, charts.
+- `e2e-evidence-3.cjs`: agent version check and new session after an agent update. Uses the real server with `mock-anthropic.mjs` in place of the Anthropic API.
+- `e2e-evidence-import.cjs`: import of Claude Platform sessions, from a recorded fixture.
+- `e2e-charts.cjs`: Vega-Lite charts in answers.
+- `e2e-context-once.cjs`: files in context go to the agent once per session.
 
 ## License
 

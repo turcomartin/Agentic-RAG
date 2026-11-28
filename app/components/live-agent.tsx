@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Link } from "react-router";
 import { AgentTurn, UserMessage } from "./transcripts";
 import type { Tone } from "~/data/library";
 import { baseName } from "~/data/library";
@@ -31,32 +32,115 @@ export type LiveTurn = {
   created: string[];
   error?: string;
   done: boolean;
+  /** Loaded from a saved chat: show at once, no typing effect. */
+  restored?: boolean;
 };
+
+/** Saved form of a turn (mirrors SavedTurn in app/.server/chats.ts). */
+export type SavedTurn = {
+  id: number;
+  message: string;
+  files: string[];
+  steps: Step[];
+  answer: string;
+  created: string[];
+  error?: string;
+  stopped?: boolean;
+};
+
+export const turnAnswer = (t: LiveTurn) =>
+  t.segments
+    .map((s) => s.parts.filter(Boolean).join("\n\n"))
+    .filter(Boolean)
+    .join("\n\n");
+
+export function fromSaved(t: SavedTurn): LiveTurn {
+  return {
+    id: t.id,
+    message: t.message,
+    files: t.files,
+    status: t.stopped ? "Stopped" : "",
+    steps: t.steps,
+    segments: t.answer ? [{ id: `saved-${t.id}`, parts: [t.answer], final: true }] : [],
+    created: t.created,
+    error: t.error,
+    done: true,
+    restored: true,
+  };
+}
+
+function toSaved(t: LiveTurn): SavedTurn {
+  return {
+    id: t.id,
+    message: t.message,
+    files: t.files,
+    steps: t.steps.map((s) => (s.state === "running" ? { ...s, state: "error", detail: "Stopped" } : s)),
+    answer: turnAnswer(t),
+    created: t.created,
+    error: t.error,
+    stopped: t.status === "Stopped" || undefined,
+  };
+}
 
 /**
  * Sends messages to /api/agent and folds the streamed events into turns.
- * One Managed Agents session per conversation; its id is kept here.
+ * One Managed Agents session per conversation; its id is kept here and saved
+ * with the conversation after every reply.
  */
-export function useAgentChat({ title, onFileCreated }: { title: string; onFileCreated?: () => void }) {
-  const [turns, setTurns] = useState<LiveTurn[]>([]);
+export function useAgentChat({
+  chatId,
+  title,
+  initialTurns = [],
+  initialSessionId,
+  onFileCreated,
+  onSaved,
+}: {
+  chatId: string;
+  title: string;
+  initialTurns?: SavedTurn[];
+  initialSessionId?: string;
+  onFileCreated?: () => void;
+  onSaved?: () => void;
+}) {
+  const [turns, setTurnsState] = useState<LiveTurn[]>(() => initialTurns.map(fromSaved));
+  const turnsRef = useRef(turns);
   const [running, setRunning] = useState(false);
-  const sessionId = useRef<string | undefined>(undefined);
+  const sessionId = useRef<string | undefined>(initialSessionId);
   const abortRef = useRef<AbortController | null>(null);
-  const onFileCreatedRef = useRef(onFileCreated);
-  onFileCreatedRef.current = onFileCreated;
+  const cbRef = useRef({ onFileCreated, onSaved });
+  cbRef.current = { onFileCreated, onSaved };
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const update = (id: number, fn: (t: LiveTurn) => LiveTurn) =>
-    setTurns((prev) => prev.map((t) => (t.id === id ? fn(t) : t)));
+  const update = (id: number, fn: (t: LiveTurn) => LiveTurn) => {
+    turnsRef.current = turnsRef.current.map((t) => (t.id === id ? fn(t) : t));
+    setTurnsState(turnsRef.current);
+  };
+
+  const save = async (context: string[]) => {
+    const all = turnsRef.current;
+    const first = all[0]?.message ?? "";
+    const chatTitle = title === "New chat" ? first.replace(/\s+/g, " ").slice(0, 60) + (first.length > 60 ? "…" : "") : title;
+    try {
+      const res = await fetch(`/api/chats/${chatId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: chatTitle, sessionId: sessionId.current, context, turns: all.map(toSaved) }),
+      });
+      if (res.ok) cbRef.current.onSaved?.();
+    } catch {
+      // Saving is best effort; the chat still works.
+    }
+  };
 
   const send = useCallback(
     async (message: string, context: string[]) => {
       const id = Date.now();
-      setTurns((prev) => [
-        ...prev,
+      turnsRef.current = [
+        ...turnsRef.current,
         { id, message, files: context, status: "Thinking", steps: [], segments: [], created: [], done: false },
-      ]);
+      ];
+      setTurnsState(turnsRef.current);
       setRunning(true);
       const controller = new AbortController();
       abortRef.current = controller;
@@ -95,7 +179,7 @@ export function useAgentChat({ title, onFileCreated }: { title: string; onFileCr
             break;
           case "file_created":
             update(id, (t) => ({ ...t, created: [...t.created, ev.path] }));
-            onFileCreatedRef.current?.();
+            cbRef.current.onFileCreated?.();
             break;
           case "error":
             update(id, (t) => ({ ...t, error: ev.message }));
@@ -137,9 +221,11 @@ export function useAgentChat({ title, onFileCreated }: { title: string; onFileCr
         update(id, (t) => ({ ...t, done: true }));
         setRunning(false);
         abortRef.current = null;
+        void save(context);
       }
     },
-    [title],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [title, chatId],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
@@ -157,8 +243,8 @@ export function useAgentChat({ title, onFileCreated }: { title: string; onFileCr
  * chunk still reads as typing. Speeds up with the backlog, so it never lags far
  * behind; shows everything at once for reduced-motion users.
  */
-function useSmoothText(target: string) {
-  const [shown, setShown] = useState(0);
+function useSmoothText(target: string, instant = false) {
+  const [shown, setShown] = useState(instant ? target.length : 0);
   const targetRef = useRef(target);
   targetRef.current = target;
 
@@ -205,13 +291,63 @@ const TOOL_TONE: Record<string, Tone> = {
   Created: "orange",
 };
 
-export function LiveAgentTurn({ turn, toneFor }: { turn: LiveTurn; toneFor: (key: string) => Tone }) {
+export const viewHref = (path: string, lines?: string) =>
+  `/files/view?path=${encodeURIComponent(path)}${lines ? `&lines=${lines}` : ""}`;
+
+/**
+ * Turn the agent's [path] and [path:line] citations into links that open the
+ * file at the cited lines. Only paths that exist in the library are linked.
+ */
+export function linkCitations(text: string, isFile: (key: string) => boolean) {
+  return text.replace(/\[([^\[\]\n]+?)(?::(\d+)(?:[-–](\d+))?)?\](?!\()/g, (all, rawPath: string, a?: string, b?: string) => {
+    const key = rawPath.trim().replace(/^`|`$/g, "").replace(/^\/+/, "");
+    if (!isFile(key)) return all;
+    const lines = a ? (b ? `${a}-${b}` : a) : undefined;
+    const label = `${baseName(key)}${lines ? `:${lines}` : ""}`;
+    return `[${label}](${viewHref(key, lines)})`;
+  });
+}
+
+/** Markdown with in-app links rendered as citation chips. */
+export function AgentMarkdown({ text, toneFor }: { text: string; toneFor: (key: string) => Tone }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        a: ({ href = "", children }) => {
+          if (href.startsWith("/files/view?")) {
+            const p = new URLSearchParams(href.split("?")[1]).get("path") ?? "";
+            return (
+              <Link to={href} className={`cite tone-${toneFor(p)}`}>
+                {children}
+              </Link>
+            );
+          }
+          return (
+            <a href={href} target="_blank" rel="noreferrer noopener">
+              {children}
+            </a>
+          );
+        },
+      }}
+    >
+      {text}
+    </ReactMarkdown>
+  );
+}
+
+export function LiveAgentTurn({
+  turn,
+  toneFor,
+  isFile = () => false,
+}: {
+  turn: LiveTurn;
+  toneFor: (key: string) => Tone;
+  isFile?: (key: string) => boolean;
+}) {
   const active = !turn.done;
-  const answer = turn.segments
-    .map((s) => s.parts.filter(Boolean).join("\n\n"))
-    .filter(Boolean)
-    .join("\n\n");
-  const visible = useSmoothText(answer);
+  const answer = turnAnswer(turn);
+  const visible = useSmoothText(answer, turn.restored);
   const streaming = (active && turn.segments.some((s) => !s.final)) || visible.length < answer.length;
   return (
     <>
@@ -243,7 +379,14 @@ export function LiveAgentTurn({ turn, toneFor }: { turn: LiveTurn; toneFor: (key
                     </svg>
                   </span>
                   <span className={s.state === "running" ? "step-active" : "muted"} title={s.detail}>
-                    {s.tool} <span className="mono small">{s.target}</span>
+                    {s.tool}{" "}
+                    {(s.tool === "Read" || s.tool === "Created" || s.tool === "Checked") && isFile(s.target) ? (
+                      <Link to={viewHref(s.target)} className="mono small step-link">
+                        {s.target}
+                      </Link>
+                    ) : (
+                      <span className="mono small">{s.target}</span>
+                    )}
                     {s.state === "error" && s.detail ? <span className="step-error"> — {s.detail}</span> : null}
                   </span>
                   {s.state === "running" ? (
@@ -266,11 +409,11 @@ export function LiveAgentTurn({ turn, toneFor }: { turn: LiveTurn; toneFor: (key
         )}
         {visible && (
           <div className={streaming ? "prose markdown streaming" : "prose markdown rise"} aria-busy={streaming}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{visible}</ReactMarkdown>
+            <AgentMarkdown text={streaming ? visible : linkCitations(visible, isFile)} toneFor={toneFor} />
           </div>
         )}
         {turn.created.map((p) => (
-          <div key={p} className="file-result card">
+          <Link key={p} to={viewHref(p)} className="file-result card">
             <span aria-hidden="true" className="tile tile-lg tone-blue">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
                 <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4" />
@@ -281,7 +424,7 @@ export function LiveAgentTurn({ turn, toneFor }: { turn: LiveTurn; toneFor: (key
               <span className="small muted">{p.split("/").slice(0, -1).join(" / ") || "My files"}</span>
             </span>
             <span className="pill pill-green">Saved</span>
-          </div>
+          </Link>
         ))}
         {turn.error && (
           <p role="alert" className="agent-error">

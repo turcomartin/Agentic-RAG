@@ -37,18 +37,19 @@ Writing is limited to `write_file`, which only creates new `.md`, `.csv`, `.txt`
 ## Planned features
 
 - [x] File browser sidebar with folder tree
-- [ ] Upload files and folders (text, Markdown, PDF, code)
+- [x] Upload files (text, Markdown, PDF, code, images), create folders and text files, rename, move, star, delete to Trash and restore
 - [x] Claude-style chat with streaming responses
 - [x] Visible tool calls: see each folder listed and file read
-- [ ] Citations that open the referenced file at the cited lines
-- [ ] Conversation history
+- [x] Citations that open the referenced file at the cited lines
+- [x] Conversation history (saved on the server, reopen and continue a chat)
+- [x] `@` mentions in the composer to add files to the context
 - [ ] Optional semantic search for large collections
 
 ## Status
 
 A React Router (framework mode) app implementing the **Lupi** design — a Files screen and an Agent chat screen, light and dark themes, phone layout for the chat.
 
-The chat is backed by a **Claude agent on [Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview)** (beta). Anthropic runs the agent loop; the file tools above are custom tools that run on this server against the local `library/` folder, so files never leave your machine except for what the agent reads. The Files screen is still mocked (`app/data/`).
+The chat is backed by a **Claude agent on [Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview)** (beta). Anthropic runs the agent loop; the file tools above are custom tools that run on this server against the local `library/` folder, so files never leave your machine except for what the agent reads. The Files screen works on the same `library/` folder. App state (saved chats, trash, stars) is kept in `LUPI_DATA_DIR` (default `.lupi-data/`), outside the library, so the agent never sees it.
 
 ## Getting started
 
@@ -74,12 +75,17 @@ npm run build && npm start
 
 | Path                     | Screen                                                       |
 | ------------------------ | ------------------------------------------------------------ |
-| `/files`                 | File browser. `?file=` selects a file, `?view=grid` switches view, `?q=` searches |
+| `/files`                 | File browser. `?path=` opens a folder, `?file=` selects a file, `?view=grid` switches view, `?q=` searches names and contents, `?section=recent\|starred\|trash` |
+| `/files/view?path=`      | File viewer (Markdown, CSV table, source with line numbers, images, PDF). `&lines=10-12` highlights cited lines |
+| `/settings`              | Agent and storage configuration (read only)                  |
 | `/agent`                 | Redirects to the latest conversation                         |
 | `/agent/churn-findings`  | Example chat with visible tool steps; new messages go to the live agent |
 | `/agent/survey-q2-vs-q3` | Chat with an inline comparison table                         |
 | `/agent/new`             | Empty conversation                                           |
 | `POST /api/agent`        | Runs one agent turn; streams NDJSON events (steps, text, created files) |
+| `POST /api/files`        | File operations from the UI (`intent`: new-folder, new-file, upload, rename, move, trash, restore, purge, empty-trash, star) |
+| `GET /api/files/raw`     | A file's bytes for previews and downloads                    |
+| `PUT/DELETE /api/chats/:id` | Save or delete a conversation                             |
 
 ### Layout
 

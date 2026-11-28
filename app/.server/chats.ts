@@ -1,0 +1,108 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { DATA_DIR } from "./files";
+
+/**
+ * Saved conversations: one JSON file per chat in LUPI_DATA_DIR/chats.
+ * The browser sends the finished turns after each reply; the Managed Agents
+ * session id is kept so a reopened chat continues the same agent session.
+ */
+
+const CHATS_DIR = path.join(DATA_DIR, "chats");
+const MAX_BYTES = 2 * 1024 * 1024;
+
+export type SavedStep = { id: string; tool: string; target: string; state: "running" | "done" | "error"; detail?: string };
+export type SavedTurn = {
+  id: number;
+  message: string;
+  files: string[];
+  steps: SavedStep[];
+  answer: string;
+  created: string[];
+  error?: string;
+  stopped?: boolean;
+};
+export type SavedChat = {
+  id: string;
+  title: string;
+  sessionId?: string;
+  context: string[];
+  turns: SavedTurn[];
+  updatedAt: string;
+};
+
+export const isChatId = (id: string) => /^[a-z0-9-]{3,64}$/.test(id) && id !== "new";
+
+function file(id: string) {
+  if (!isChatId(id)) throw new Error("Invalid chat id");
+  return path.join(CHATS_DIR, `${id}.json`);
+}
+
+export async function loadChat(id: string): Promise<SavedChat | undefined> {
+  if (!isChatId(id)) return undefined;
+  try {
+    return JSON.parse(await fs.readFile(file(id), "utf8")) as SavedChat;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function listChats(): Promise<Pick<SavedChat, "id" | "title" | "updatedAt">[]> {
+  let names: string[];
+  try {
+    names = await fs.readdir(CHATS_DIR);
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const n of names) {
+    if (!n.endsWith(".json")) continue;
+    const c = await loadChat(n.slice(0, -5));
+    if (c) out.push({ id: c.id, title: c.title, updatedAt: c.updatedAt });
+  }
+  return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+const s = (v: unknown, max = 100_000) => (typeof v === "string" ? v.slice(0, max) : "");
+const arr = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 100) : []);
+
+/** Validate untrusted JSON from the browser into a SavedChat. */
+export function parseChat(id: string, body: unknown): SavedChat {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const turns = Array.isArray(b.turns) ? b.turns.slice(0, 200) : [];
+  return {
+    id,
+    title: s(b.title, 120).trim() || "Untitled chat",
+    sessionId: typeof b.sessionId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(b.sessionId) ? b.sessionId : undefined,
+    context: arr(b.context),
+    updatedAt: new Date().toISOString(),
+    turns: turns.map((raw) => {
+      const t = (raw ?? {}) as Record<string, unknown>;
+      return {
+        id: typeof t.id === "number" ? t.id : Date.now(),
+        message: s(t.message, 8000),
+        files: arr(t.files),
+        answer: s(t.answer),
+        created: arr(t.created),
+        error: t.error ? s(t.error, 2000) : undefined,
+        stopped: t.stopped === true || undefined,
+        steps: (Array.isArray(t.steps) ? t.steps.slice(0, 200) : []).map((rs) => {
+          const st = (rs ?? {}) as Record<string, unknown>;
+          const state = st.state === "error" ? "error" : "done";
+          return { id: s(st.id, 200), tool: s(st.tool, 60), target: s(st.target, 1024), state, detail: st.detail ? s(st.detail, 2000) : undefined };
+        }),
+      };
+    }),
+  };
+}
+
+export async function saveChat(chat: SavedChat) {
+  const json = JSON.stringify(chat);
+  if (Buffer.byteLength(json) > MAX_BYTES) throw new Error("Conversation is too large to save.");
+  await fs.mkdir(CHATS_DIR, { recursive: true });
+  await fs.writeFile(file(chat.id), json);
+}
+
+export async function deleteChat(id: string) {
+  await fs.rm(file(id), { force: true });
+}

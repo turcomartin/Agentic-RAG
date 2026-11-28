@@ -1,22 +1,60 @@
-import { useEffect, useRef, useState } from "react";
-import { data, Link, useRevalidator } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { data, Link, useLocation, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/agent-chat";
 import { FileNavigator } from "~/components/file-navigator";
 import { Icon } from "~/components/icons";
 import { LupiMark } from "~/components/logo";
-import { LiveAgentTurn, useAgentChat } from "~/components/live-agent";
+import { useUpload } from "~/components/file-dialogs";
+import { LiveAgentTurn, useAgentChat, type SavedTurn } from "~/components/live-agent";
 import { ChurnTranscript, CompareTranscript, EmptyTranscript, useAgentSimulation } from "~/components/transcripts";
 import { getChat, type Chat } from "~/data/chats";
-import { baseName, toneOf, type TreeNode } from "~/data/library";
+import { baseName, fileKey, isFolder, toneOf, type TreeNode } from "~/data/library";
+import { loadChat } from "~/.server/chats";
 import { libraryTree } from "~/.server/library";
 
-export async function loader({ params }: Route.LoaderArgs) {
-  const chat = getChat(params.chatId);
-  if (!chat) throw data("Conversation not found", { status: 404 });
+function fileKeys(nodes: TreeNode[], out: string[] = []) {
+  for (const n of nodes) isFolder(n) ? fileKeys(n.children, out) : out.push(fileKey(n));
+  return out;
+}
+
+/** Every folder above a file, e.g. "a/b/c.md" → ["a", "a/b"]. */
+const parents = (key: string) => key.split("/").slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join("/"));
+
+export async function loader({ params, request }: Route.LoaderArgs) {
+  const tree = await libraryTree();
+  const keys = fileKeys(tree);
+  const demo = getChat(params.chatId);
+  const saved = params.chatId === "new" ? undefined : await loadChat(params.chatId);
+  if (!demo && !saved) throw data("Conversation not found", { status: 404 });
+
+  let chat: Chat;
+  if (demo) {
+    chat = demo;
+  } else {
+    chat = {
+      id: saved!.id,
+      title: saved!.title,
+      shortTitle: saved!.title,
+      workspace: "My files",
+      initialContext: saved!.context.filter((k) => keys.includes(k)),
+      openFolders: [...new Set(saved!.context.flatMap(parents))],
+    };
+  }
+  if (chat.id === "new") {
+    // "Ask about this file" opens a new chat with the file already in context.
+    const wanted = new URL(request.url).searchParams.getAll("context").filter((k) => keys.includes(k));
+    if (wanted.length) chat = { ...chat, initialContext: wanted, openFolders: [...new Set(wanted.flatMap(parents))] };
+  }
   const agentReady = Boolean(
     process.env.ANTHROPIC_API_KEY && process.env.LUPI_AGENT_ID && process.env.LUPI_ENVIRONMENT_ID,
   );
-  return { chat, tree: await libraryTree(), agentReady };
+  return {
+    chat,
+    saved: saved ? { turns: saved.turns as SavedTurn[], sessionId: saved.sessionId } : null,
+    isDemo: Boolean(demo),
+    tree,
+    agentReady,
+  };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -24,25 +62,87 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function AgentChat({ loaderData }: Route.ComponentProps) {
-  // Remount per conversation so its local state starts fresh.
+  const location = useLocation();
+  // Remount per conversation so its local state starts fresh. A new chat keeps
+  // its mount key when its URL changes to the saved id after the first reply.
+  const mountKey: string =
+    (location.state as { mountKey?: string } | null)?.mountKey ??
+    (loaderData.chat.id === "new" ? `new:${location.key}:${location.search}` : loaderData.chat.id);
   return (
     <ChatScreen
-      key={loaderData.chat.id}
+      key={mountKey}
+      mountKey={mountKey}
       chat={loaderData.chat}
+      saved={loaderData.saved}
+      isDemo={loaderData.isDemo}
       tree={loaderData.tree}
       agentReady={loaderData.agentReady}
     />
   );
 }
 
-function ChatScreen({ chat, tree, agentReady }: { chat: Chat; tree: TreeNode[]; agentReady: boolean }) {
+type MentionState = { query: string; index: number } | null;
+
+function ChatScreen({
+  mountKey,
+  chat,
+  saved,
+  isDemo,
+  tree,
+  agentReady,
+}: {
+  mountKey: string;
+  chat: Chat;
+  saved: { turns: SavedTurn[]; sessionId?: string } | null;
+  isDemo: boolean;
+  tree: TreeNode[];
+  agentReady: boolean;
+}) {
   const sim = useAgentSimulation(chat.id === "churn-findings");
   const [open, setOpen] = useState(() => new Set(chat.openFolders));
   const [context, setContext] = useState(chat.initialContext);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const [mentionDismissed, setMentionDismissed] = useState<string | null>(null);
   const revalidator = useRevalidator();
-  const agent = useAgentChat({ title: chat.title, onFileCreated: () => revalidator.revalidate() });
+  const navigate = useNavigate();
+  const [chatId] = useState(() =>
+    chat.id === "new" ? `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` : chat.id,
+  );
+  const agent = useAgentChat({
+    chatId,
+    title: chat.title,
+    initialTurns: saved?.turns,
+    initialSessionId: saved?.sessionId,
+    onFileCreated: () => revalidator.revalidate(),
+    onSaved: () => {
+      // The first reply in a new chat gives it a permanent URL.
+      if (chat.id === "new") navigate(`/agent/${chatId}`, { replace: true, state: { mountKey } });
+      else revalidator.revalidate();
+    },
+  });
+  const keys = useMemo(() => fileKeys(tree), [tree]);
+  const keySet = useMemo(() => new Set(keys), [keys]);
+  const upload = useUpload("", (paths) => {
+    setContext((prev) => [...prev, ...paths.filter((p) => !prev.includes(p))]);
+  });
+
+  // "@name" at the end of the draft opens the mention picker.
+  const mentionMatch = draft.match(/(?:^|\s)@([^\s@]*)$/);
+  const mentionQuery = mentionMatch ? mentionMatch[1].toLowerCase() : null;
+  const mentions =
+    mentionQuery !== null && mentionDismissed !== draft
+      ? keys.filter((k) => k.toLowerCase().includes(mentionQuery)).slice(0, 6)
+      : [];
+  const mention: MentionState = mentions.length ? { query: mentionQuery ?? "", index: Math.min(mentionIndex, mentions.length - 1) } : null;
+
+  function pickMention(key: string) {
+    setContext((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    setDraft((d) => d.replace(/@([^\s@]*)$/, `@${baseName(key)} `));
+    setMentionIndex(0);
+    composerRef.current?.focus();
+  }
   const busy = sim.running || agent.running;
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -103,10 +203,23 @@ function ChatScreen({ chat, tree, agentReady }: { chat: Chat; tree: TreeNode[]; 
       <section aria-label="File navigator" className="navigator">
         <div className="navigator-head">
           <h2 className="display-sm">Files</h2>
-          <button type="button" aria-label="Upload file" className="icon-btn icon-btn-outline">
-            <Icon name="upload" size={16} />
+          <button
+            type="button"
+            aria-label="Upload files"
+            title="Upload files to My files and add them to this chat"
+            className="icon-btn icon-btn-outline"
+            onClick={upload.open}
+            disabled={upload.busy}
+          >
+            <Icon name={upload.busy ? "spinner" : "upload"} size={16} className={upload.busy ? "spin" : undefined} />
           </button>
+          {upload.input}
         </div>
+        {upload.error && (
+          <p role="alert" className="agent-error small">
+            {upload.error}
+          </p>
+        )}
         <FileNavigator {...navigatorProps} idPrefix="side" />
       </section>
 
@@ -157,13 +270,13 @@ function ChatScreen({ chat, tree, agentReady }: { chat: Chat; tree: TreeNode[]; 
             )}
             {chat.id === "survey-q2-vs-q3" && <CompareTranscript onSuggest={suggest} />}
             {chat.id === "new" && agent.turns.length === 0 && <EmptyTranscript onSuggest={suggest} />}
-            {chat.id !== "new" && agent.turns.length === 0 && (
+            {isDemo && chat.id !== "new" && agent.turns.length === 0 && (
               <p className="demo-note small muted">
                 Above is an example conversation. Anything you send from here goes to the live agent.
               </p>
             )}
             {agent.turns.map((t) => (
-              <LiveAgentTurn key={t.id} turn={t} toneFor={toneFor} />
+              <LiveAgentTurn key={t.id} turn={t} toneFor={toneFor} isFile={(k) => keySet.has(k)} />
             ))}
             <div ref={endRef} />
           </div>
@@ -197,6 +310,24 @@ function ChatScreen({ chat, tree, agentReady }: { chat: Chat; tree: TreeNode[]; 
                 <span className="small muted">Whole library — pick files on the left to narrow it</span>
               )}
             </div>
+            {mention && (
+              <ul id="mention-list" role="listbox" aria-label="Mention a file" className="mention-list card">
+                {mentions.map((k, i) => (
+                  <li key={k} role="option" aria-selected={i === mention.index}>
+                    <button
+                      type="button"
+                      className="mention-item"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pickMention(k)}
+                    >
+                      <span aria-hidden="true" className={`dot-swatch swatch-${toneFor(k) === "gray" ? "blue" : toneFor(k)}`} />
+                      <span className="mono">{baseName(k)}</span>
+                      <span className="small muted truncate">{k.split("/").slice(0, -1).join(" / ") || "My files"}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <label className="sr" htmlFor="composer">
               Message the agent
             </label>
@@ -205,8 +336,32 @@ function ChatScreen({ chat, tree, agentReady }: { chat: Chat; tree: TreeNode[]; 
               ref={composerRef}
               rows={2}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setMentionIndex(0);
+              }}
+              aria-autocomplete="list"
+              aria-controls={mention ? "mention-list" : undefined}
+              aria-expanded={Boolean(mention)}
               onKeyDown={(e) => {
+                if (mention) {
+                  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    const d = e.key === "ArrowDown" ? 1 : -1;
+                    setMentionIndex((mention.index + d + mentions.length) % mentions.length);
+                    return;
+                  }
+                  if ((e.key === "Enter" || e.key === "Tab") && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    pickMention(mentions[mention.index]);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setMentionDismissed(draft);
+                    return;
+                  }
+                }
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   send();
@@ -264,6 +419,9 @@ function ChatScreen({ chat, tree, agentReady }: { chat: Chat; tree: TreeNode[]; 
             <div className="sheet-grabber" aria-hidden="true" />
             <div className="navigator-head">
               <h2 className="display-sm">Add files to the chat</h2>
+              <button type="button" aria-label="Upload files" className="icon-btn icon-btn-outline" onClick={upload.open}>
+                <Icon name="upload" size={16} />
+              </button>
               <button type="button" aria-label="Close" className="icon-btn" onClick={() => setSheetOpen(false)}>
                 <Icon name="close" />
               </button>

@@ -1,0 +1,381 @@
+{
+ "sessions": [
+  {
+   "type": "session",
+   "id": "sesn_01ChurnQ3abc",
+   "title": "Q3 churn reasons",
+   "status": "idle",
+   "created_at": "2026-11-20T09:00:00Z",
+   "updated_at": "2026-11-20T09:05:03Z",
+   "archived_at": null,
+   "agent": {
+    "type": "agent",
+    "id": "agent_lupi_test",
+    "version": 3,
+    "name": "Lupi file agent",
+    "model": {
+     "id": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   }
+  },
+  {
+   "type": "session",
+   "id": "sesn_01PricingOld",
+   "title": "Pricing tiers",
+   "status": "terminated",
+   "created_at": "2026-11-18T14:00:00Z",
+   "updated_at": "2026-11-19T00:00:00Z",
+   "archived_at": null,
+   "agent": {
+    "type": "agent",
+    "id": "agent_lupi_test",
+    "version": 3,
+    "name": "Lupi file agent",
+    "model": {
+     "id": "claude-opus-5-5",
+     "effort": "high"
+    }
+   }
+  },
+  {
+   "type": "session",
+   "id": "sesn_01EmptyOne",
+   "title": null,
+   "status": "idle",
+   "created_at": "2026-11-17T08:00:00Z",
+   "updated_at": "2026-11-17T08:00:00Z",
+   "archived_at": null,
+   "agent": {
+    "type": "agent",
+    "id": "agent_lupi_test",
+    "version": 3,
+    "name": "Lupi file agent",
+    "model": {
+     "id": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   }
+  },
+  {
+   "type": "session",
+   "id": "sesn_01OtherAgent",
+   "title": "Not ours",
+   "status": "idle",
+   "created_at": "2026-11-21T08:00:00Z",
+   "updated_at": "2026-11-21T08:00:00Z",
+   "archived_at": null,
+   "agent": {
+    "type": "agent",
+    "id": "agent_someone_else",
+    "version": 3,
+    "name": "Lupi file agent",
+    "model": {
+     "id": "claude-sonnet-5-5",
+     "effort": "high"
+    }
+   }
+  }
+ ],
+ "events": {
+  "sesn_01ChurnQ3abc": [
+   {
+    "type": "session.status_running",
+    "id": "sevt_001",
+    "processed_at": "2026-11-20T09:00:01Z"
+   },
+   {
+    "type": "user.message",
+    "id": "sevt_002",
+    "processed_at": "2026-11-20T09:00:01Z",
+    "content": [
+     {
+      "type": "text",
+      "text": "Why did customers churn in Q3? Show me the top reasons.\n\nFiles in context:\n- Research/Q3 Market Study/survey-responses.csv\n- Research/Q3 Market Study/q3-market-report.md"
+     }
+    ]
+   },
+   {
+    "type": "span.model_request_start",
+    "id": "sevt_003",
+    "processed_at": "2026-11-20T09:00:02Z"
+   },
+   {
+    "type": "agent.thinking",
+    "id": "sevt_004",
+    "processed_at": "2026-11-20T09:00:03Z"
+   },
+   {
+    "type": "agent.custom_tool_use",
+    "id": "sevt_005",
+    "processed_at": "2026-11-20T09:00:04Z",
+    "name": "read_file",
+    "input": {
+     "path": "Research/Q3 Market Study/survey-responses.csv"
+    }
+   },
+   {
+    "type": "session.status_idle",
+    "id": "sevt_006",
+    "processed_at": "2026-11-20T09:00:04Z",
+    "stop_reason": {
+     "type": "requires_action",
+     "event_ids": [
+      "sevt_005"
+     ]
+    },
+    "stop_details": null
+   },
+   {
+    "type": "user.custom_tool_result",
+    "id": "sevt_007",
+    "processed_at": "2026-11-20T09:00:05Z",
+    "custom_tool_use_id": "sevt_005",
+    "content": [
+     {
+      "type": "text",
+      "text": "respondent,plan,reason\n1,Starter,Pricing\n..."
+     }
+    ],
+    "is_error": false
+   },
+   {
+    "type": "agent.custom_tool_use",
+    "id": "sevt_008",
+    "processed_at": "2026-11-20T09:00:06Z",
+    "name": "search",
+    "input": {
+     "query": "onboarding",
+     "path": "Research"
+    }
+   },
+   {
+    "type": "user.custom_tool_result",
+    "id": "sevt_009",
+    "processed_at": "2026-11-20T09:00:07Z",
+    "custom_tool_use_id": "sevt_008",
+    "content": [
+     {
+      "type": "text",
+      "text": "Research/Q3 Market Study/q3-market-report.md:12: onboarding took too long"
+     }
+    ],
+    "is_error": false
+   },
+   {
+    "type": "agent.custom_tool_use",
+    "id": "sevt_010",
+    "processed_at": "2026-11-20T09:00:08Z",
+    "name": "read_file",
+    "input": {
+     "path": "Research/missing.md"
+    }
+   },
+   {
+    "type": "user.custom_tool_result",
+    "id": "sevt_011",
+    "processed_at": "2026-11-20T09:00:08Z",
+    "custom_tool_use_id": "sevt_010",
+    "content": [
+     {
+      "type": "text",
+      "text": "No file at Research/missing.md"
+     }
+    ],
+    "is_error": true
+   },
+   {
+    "type": "agent.message",
+    "id": "sevt_012",
+    "processed_at": "2026-11-20T09:00:10Z",
+    "content": [
+     {
+      "type": "text",
+      "text": "Pricing was the main reason people left in Q3 [Research/Q3 Market Study/survey-responses.csv], and slow onboarding came second [Research/Q3 Market Study/q3-market-report.md:12]."
+     }
+    ]
+   },
+   {
+    "type": "agent.custom_tool_use",
+    "id": "sevt_013",
+    "processed_at": "2026-11-20T09:00:11Z",
+    "name": "render_chart",
+    "input": {
+     "chart_type": "bar",
+     "title": "Churn reasons, Q3 survey",
+     "subtitle": "Respondents who left, by main reason",
+     "categories": [
+      "Pricing",
+      "Onboarding",
+      "Missing features",
+      "Support"
+     ],
+     "series": [
+      {
+       "name": "Respondents",
+       "values": [
+        41,
+        27,
+        18,
+        9
+       ]
+      }
+     ],
+     "value_format": "number",
+     "sources": [
+      "Research/Q3 Market Study/survey-responses.csv"
+     ]
+    }
+   },
+   {
+    "type": "user.custom_tool_result",
+    "id": "sevt_014",
+    "processed_at": "2026-11-20T09:00:11Z",
+    "custom_tool_use_id": "sevt_013",
+    "content": [
+     {
+      "type": "text",
+      "text": "The chart is now shown to the user."
+     }
+    ],
+    "is_error": false
+   },
+   {
+    "type": "agent.message",
+    "id": "sevt_015",
+    "processed_at": "2026-11-20T09:00:12Z",
+    "content": [
+     {
+      "type": "text",
+      "text": "Pricing alone explains about 43% of exits."
+     }
+    ]
+   },
+   {
+    "type": "session.status_idle",
+    "id": "sevt_016",
+    "processed_at": "2026-11-20T09:00:12Z",
+    "stop_reason": {
+     "type": "end_turn"
+    },
+    "stop_details": null
+   },
+   {
+    "type": "user.message",
+    "id": "sevt_017",
+    "processed_at": "2026-11-20T09:05:00Z",
+    "content": [
+     {
+      "type": "text",
+      "text": "Save a short summary as notes.md"
+     }
+    ]
+   },
+   {
+    "type": "agent.custom_tool_use",
+    "id": "sevt_018",
+    "processed_at": "2026-11-20T09:05:02Z",
+    "name": "write_file",
+    "input": {
+     "path": "notes.md",
+     "content": "# Q3 churn\n- Pricing first"
+    }
+   },
+   {
+    "type": "user.custom_tool_result",
+    "id": "sevt_019",
+    "processed_at": "2026-11-20T09:05:02Z",
+    "custom_tool_use_id": "sevt_018",
+    "content": [
+     {
+      "type": "text",
+      "text": "Created notes.md"
+     }
+    ],
+    "is_error": false
+   },
+   {
+    "type": "agent.message",
+    "id": "sevt_020",
+    "processed_at": "2026-11-20T09:05:03Z",
+    "content": [
+     {
+      "type": "text",
+      "text": "Saved the summary to [notes.md]."
+     }
+    ]
+   },
+   {
+    "type": "session.status_idle",
+    "id": "sevt_021",
+    "processed_at": "2026-11-20T09:05:03Z",
+    "stop_reason": {
+     "type": "end_turn"
+    },
+    "stop_details": null
+   }
+  ],
+  "sesn_01PricingOld": [
+   {
+    "type": "user.message",
+    "id": "sevt_101",
+    "processed_at": "2026-11-18T14:00:00Z",
+    "content": [
+     {
+      "type": "text",
+      "text": "Earlier in this conversation (with another model):\n\nUser: What changed in pricing?\n\nAssistant: Two tiers merged.\n\n---\n\nNew message:\nWhich tier had the biggest increase?\n\nFiles in context:\n- Research/Pricing 2026/pricing-notes.md"
+     }
+    ]
+   },
+   {
+    "type": "agent.custom_tool_use",
+    "id": "sevt_102",
+    "processed_at": "2026-11-18T14:00:02Z",
+    "name": "read_file",
+    "input": {
+     "path": "Research/Pricing 2026/pricing-notes.md"
+    }
+   },
+   {
+    "type": "user.custom_tool_result",
+    "id": "sevt_103",
+    "processed_at": "2026-11-18T14:00:02Z",
+    "custom_tool_use_id": "sevt_102",
+    "content": [
+     {
+      "type": "text",
+      "text": "..."
+     }
+    ],
+    "is_error": false
+   },
+   {
+    "type": "agent.message",
+    "id": "sevt_104",
+    "processed_at": "2026-11-18T14:00:05Z",
+    "content": [
+     {
+      "type": "text",
+      "text": "The Team tier rose the most [Research/Pricing 2026/pricing-notes.md]."
+     }
+    ]
+   },
+   {
+    "type": "session.status_idle",
+    "id": "sevt_105",
+    "processed_at": "2026-11-18T14:00:05Z",
+    "stop_reason": {
+     "type": "end_turn"
+    },
+    "stop_details": null
+   },
+   {
+    "type": "session.status_terminated",
+    "id": "sevt_106",
+    "processed_at": "2026-11-19T00:00:00Z"
+   }
+  ],
+  "sesn_01EmptyOne": [],
+  "sesn_01OtherAgent": []
+ }
+}

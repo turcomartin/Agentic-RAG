@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useFetcher, useLocation } from "react-router";
 import { Icon } from "~/components/icons";
 import { LupiMark } from "~/components/logo";
 import { ThemeToggle } from "~/components/theme-toggle";
 import type { Route } from "./+types/agent-layout";
+import type { loader as importLoader } from "./agent-import";
 import { CHATS } from "~/data/chats";
 import { listChats } from "~/.server/chats";
 
@@ -19,6 +20,14 @@ export default function AgentLayout({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
 
   useEffect(() => setHistoryOpen(false), [location.pathname]);
+
+  // Platform sessions not in the app yet, loaded when the menu opens.
+  const platform = useFetcher<typeof importLoader>();
+  useEffect(() => {
+    if (historyOpen && platform.state === "idle") platform.load("/agent/import");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyOpen]);
+  const notImported = (platform.data?.sessions ?? []).filter((s) => !s.chatId);
 
   useEffect(() => {
     if (!historyOpen) return;
@@ -72,6 +81,25 @@ export default function AgentLayout({ loaderData }: Route.ComponentProps) {
                   </span>
                 </NavLink>
               ))}
+              {notImported.length > 0 && (
+                <>
+                  <span className="eyebrow">On Claude Platform, not imported</span>
+                  {notImported.slice(0, 3).map((s) => (
+                    <Link key={s.id} to="/agent/import" role="menuitem" className="popover-item">
+                      <span className="strong truncate">{s.title}</span>
+                      <span className="small muted">
+                        {new Date(s.updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                      </span>
+                    </Link>
+                  ))}
+                </>
+              )}
+              <NavLink to="/agent/import" role="menuitem" className="popover-item popover-import">
+                <span className="strong">Import from Claude Platform</span>
+                <span className="small muted">
+                  {notImported.length > 0 ? `${notImported.length} session${notImported.length === 1 ? "" : "s"} not in the app yet` : "Open your platform sessions here"}
+                </span>
+              </NavLink>
               <span className="eyebrow">Examples</span>
               {CHATS.map((c) => (
                 <NavLink key={c.id} to={`/agent/${c.id}`} role="menuitem" className="popover-item">

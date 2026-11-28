@@ -129,6 +129,7 @@ export function useAgentChat({
   initialTurns = [],
   initialSessionId,
   initialSessionModel,
+  initialSessionEnded = false,
   model,
   onFileCreated,
   onSaved,
@@ -139,6 +140,8 @@ export function useAgentChat({
   initialSessionId?: string;
   /** The model the saved session runs on. */
   initialSessionModel?: string;
+  /** The saved session was terminated or archived; the next message starts a new one. */
+  initialSessionEnded?: boolean;
   /** The model picked in the UI for the next message. */
   model: string;
   onFileCreated?: () => void;
@@ -150,6 +153,8 @@ export function useAgentChat({
   const sessionId = useRef<string | undefined>(initialSessionId);
   // A session's model is fixed. Changing model starts a new session that gets the earlier turns as text.
   const sessionModel = useRef<string | undefined>(initialSessionId ? initialSessionModel : undefined);
+  const [sessionEnded, setSessionEnded] = useState(Boolean(initialSessionId && initialSessionEnded));
+  const endedRef = useRef(sessionEnded);
   const abortRef = useRef<AbortController | null>(null);
   const cbRef = useRef({ onFileCreated, onSaved });
   cbRef.current = { onFileCreated, onSaved };
@@ -173,6 +178,7 @@ export function useAgentChat({
           title: chatTitle,
           sessionId: sessionId.current,
           sessionModel: sessionModel.current,
+          sessionEnded: endedRef.current,
           model,
           context,
           turns: all.map(toSaved),
@@ -192,7 +198,7 @@ export function useAgentChat({
         { id, message, files: context, status: "Thinking", steps: [], segments: [], charts: [], order: [], created: [], done: false },
       ];
       let prior: { message: string; answer: string }[] = [];
-      if (sessionId.current && sessionModel.current !== model) {
+      if (sessionId.current && (sessionModel.current !== model || endedRef.current)) {
         prior = turnsRef.current.slice(0, -1).map((t) => ({ message: t.message, answer: turnAnswer(t) }));
         sessionId.current = undefined;
       }
@@ -206,6 +212,8 @@ export function useAgentChat({
           case "session":
             sessionId.current = ev.id;
             sessionModel.current = model;
+            endedRef.current = false;
+            setSessionEnded(false);
             break;
           case "chart":
             update(id, (t) =>
@@ -303,7 +311,7 @@ export function useAgentChat({
   const readingFiles =
     running && last ? last.steps.filter((s) => s.state === "running" && s.tool === "Read").map((s) => s.target) : [];
 
-  return { turns, running, send, stop, readingFiles };
+  return { turns, running, send, stop, readingFiles, sessionEnded };
 }
 
 /**

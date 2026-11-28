@@ -11,6 +11,7 @@ export default [
   route("api/chats/:chatId", "routes/api.chats.ts"),
   layout("routes/agent-layout.tsx", [
     route("agent", "routes/agent-index.tsx"),
+    route("agent/import", "routes/agent-import.tsx"),
     route("agent/:chatId", "routes/agent-chat.tsx"),
   ]),
 ] satisfies RouteConfig;

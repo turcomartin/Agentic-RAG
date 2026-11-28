@@ -66,7 +66,11 @@ test("session fields: id kept for follow-ups, model, title, context", () => {
   assert.equal(chat.sessionModel, "claude-sonnet-5-5");
   assert.equal(chat.title, "Q3 churn reasons");
   assert.equal(chat.sessionEnded, undefined);
-  assert.deepEqual(chat.context, []);
+  // Each turn keeps only the files its own message listed; context is all files sent.
+  assert.deepEqual(chat.context, [
+    "Research/Q3 Market Study/survey-responses.csv",
+    "Research/Q3 Market Study/q3-market-report.md",
+  ]);
 });
 
 test("the 'Earlier in this conversation' prefix is removed; terminated session is marked ended", () => {

@@ -114,6 +114,12 @@ async function main() {
     expect(files.length === 1, `expected 1 chat file, got ${files.join(",")}`);
   });
 
+  await step("files the session already has are shown locked", async () => {
+    await page.locator(".composer .chip-locked").nth(1).waitFor();
+    expect((await page.locator(".composer .chip-locked").count()) === 2, "expected 2 locked file chips");
+    await shot("imported-files-locked");
+  });
+
   await step("follow-up reuses the platform session id", async () => {
     await page.locator("#composer").fill("What went wrong with onboarding?");
     await page.getByRole("button", { name: "Send" }).click();
@@ -122,6 +128,7 @@ async function main() {
     expect(body.sessionId === "sesn_01ChurnQ3abc", `sessionId was ${body.sessionId}`);
     expect(body.model === "claude-sonnet-5-5", `model was ${body.model}`);
     expect(body.prior.length === 0, "prior sent for same session");
+    expect(Array.isArray(body.context) && body.context.length === 0, `files sent again: ${body.context}`);
     await page.waitForTimeout(800);
     const saved = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "chats", path.basename(chatUrl) + ".json"), "utf8"));
     expect(saved.sessionId === "sesn_01ChurnQ3abc" && saved.importedFrom === "sesn_01ChurnQ3abc" && saved.turns.length === 3, "saved chat");

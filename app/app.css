@@ -2670,4 +2670,16 @@ a.avatar {
 .ended-banner p {
   flex: 1 1 240px;
   margin: 0;
+
+/* Files the agent already has in this chat: shown, not removable. */
+.chip-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface-sunken);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.tree-row[aria-disabled="true"] {
+  cursor: default;
 }

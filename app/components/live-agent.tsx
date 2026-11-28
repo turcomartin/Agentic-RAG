@@ -155,6 +155,13 @@ export function useAgentChat({
   const sessionModel = useRef<string | undefined>(initialSessionId ? initialSessionModel : undefined);
   const [sessionEnded, setSessionEnded] = useState(Boolean(initialSessionId && initialSessionEnded));
   const endedRef = useRef(sessionEnded);
+  // Files the current session has already received. Each file is sent once per session,
+  // so a PDF is not attached again with every message.
+  const [sentFiles, setSentFiles] = useState<string[]>(() =>
+    // An ended session gets nothing more; the next message starts a new one that gets every file.
+    initialSessionId && !initialSessionEnded ? [...new Set(initialTurns.flatMap((t) => t.files))] : [],
+  );
+  const sentRef = useRef(sentFiles);
   const abortRef = useRef<AbortController | null>(null);
   const cbRef = useRef({ onFileCreated, onSaved });
   cbRef.current = { onFileCreated, onSaved };
@@ -193,15 +200,18 @@ export function useAgentChat({
   const send = useCallback(
     async (message: string, context: string[]) => {
       const id = Date.now();
-      turnsRef.current = [
-        ...turnsRef.current,
-        { id, message, files: context, status: "Thinking", steps: [], segments: [], charts: [], order: [], created: [], done: false },
-      ];
       let prior: { message: string; answer: string }[] = [];
       if (sessionId.current && (sessionModel.current !== model || endedRef.current)) {
-        prior = turnsRef.current.slice(0, -1).map((t) => ({ message: t.message, answer: turnAnswer(t) }));
+        prior = turnsRef.current.map((t) => ({ message: t.message, answer: turnAnswer(t) }));
         sessionId.current = undefined;
       }
+      // A new session has seen nothing yet; send it every file in context.
+      if (!sessionId.current) sentRef.current = [];
+      const newFiles = context.filter((f) => !sentRef.current.includes(f));
+      turnsRef.current = [
+        ...turnsRef.current,
+        { id, message, files: newFiles, status: "Thinking", steps: [], segments: [], charts: [], order: [], created: [], done: false },
+      ];
       setTurnsState(turnsRef.current);
       setRunning(true);
       const controller = new AbortController();
@@ -214,6 +224,9 @@ export function useAgentChat({
             sessionModel.current = model;
             endedRef.current = false;
             setSessionEnded(false);
+            // The message (with its new files) reached the session.
+            sentRef.current = [...new Set([...sentRef.current, ...newFiles])];
+            setSentFiles(sentRef.current);
             break;
           case "chart":
             update(id, (t) =>
@@ -270,7 +283,7 @@ export function useAgentChat({
         const res = await fetch("/api/agent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, context, sessionId: sessionId.current, title, model, prior }),
+          body: JSON.stringify({ message, context: newFiles, sessionId: sessionId.current, title, model, prior }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
@@ -311,7 +324,7 @@ export function useAgentChat({
   const readingFiles =
     running && last ? last.steps.filter((s) => s.state === "running" && s.tool === "Read").map((s) => s.target) : [];
 
-  return { turns, running, send, stop, readingFiles, sessionEnded };
+  return { turns, running, send, stop, readingFiles, sentFiles, sessionEnded };
 }
 
 /**

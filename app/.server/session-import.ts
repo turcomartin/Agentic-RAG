@@ -146,7 +146,8 @@ export function chatFromEvents(chatId: string, session: PlatformSessionInfo, eve
     sessionModel: model,
     sessionEnded: sessionEnded(session) || undefined,
     importedFrom: session.id,
-    context: turns.at(-1)?.files ?? [],
+    // Every file the session received, so the composer shows them as already sent.
+    context: [...new Set(turns.flatMap((t) => t.files))],
     turns,
     updatedAt: session.updated_at,
   };

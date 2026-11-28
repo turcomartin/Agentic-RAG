@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_MODEL, MODELS, type ModelId, type ToolName } from "./agent-definition";
+import { DEFAULT_MODEL, MODELS, SYSTEM_PROMPT, TOOLS, type ModelId, type ToolName } from "./agent-definition";
+import { diffDefinition, RESTART_NOTES, restartReason, type DefinitionDiff, type RestartReason } from "./agent-version";
 import { docKind, IMAGE_TYPES, readForAgent, type ResultBlock } from "./documents";
 import { fileInfo, LibraryError, listDir, resolveExisting, search, writeFile } from "./library";
 import { parseChart, type ChartSpec } from "~/data/chart";
@@ -16,7 +17,8 @@ import { parseChart, type ChartSpec } from "~/data/chart";
  */
 
 export type AgentStreamEvent =
-  | { type: "session"; id: string }
+  /** The session for this turn. `restarted` is set when the chat moved to a new session. */
+  | { type: "session"; id: string; agentVersion?: number; restarted?: RestartReason; notice?: string }
   | { type: "status"; text: string }
   | { type: "step"; id: string; tool: string; target: string; state: "running" | "done" | "error"; detail?: string }
   /** Live preview of an agent message; best effort, may stop early. */
@@ -48,6 +50,46 @@ function anthropic() {
   // Credentials come from the environment (ANTHROPIC_API_KEY), never from the browser.
   client ??= new Anthropic();
   return client;
+}
+
+/** Short cache for the deployed agent, so each turn doesn't call agents.retrieve. */
+const AGENT_CACHE_MS = 60_000;
+type DeployedAgent = { version: number; system: string | null; tools: { type: string; name?: string; description?: string }[] };
+let agentCache: { at: number; value: Promise<DeployedAgent | undefined> } | undefined;
+
+/** The deployed agent's latest version and definition, or undefined if it can't be read. */
+export function deployedAgent(): Promise<DeployedAgent | undefined> {
+  const agentId = process.env.LUPI_AGENT_ID;
+  if (!agentId || !process.env.ANTHROPIC_API_KEY) return Promise.resolve(undefined);
+  if (agentCache && Date.now() - agentCache.at < AGENT_CACHE_MS) return agentCache.value;
+  const value = anthropic()
+    .beta.agents.retrieve(agentId, {}, { timeout: 5000, maxRetries: 1 })
+    .then((a) => ({
+      version: a.version,
+      system: a.system,
+      tools: a.tools.map((t) => ({ type: t.type, name: "name" in t ? t.name : undefined, description: "description" in t ? t.description : undefined })),
+    }))
+    .catch((e) => {
+      console.error("[agent] could not read the deployed agent", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
+      agentCache = undefined; // retry on the next request
+      return undefined;
+    });
+  agentCache = { at: Date.now(), value };
+  return value;
+}
+
+export type AgentHealth =
+  | { state: "no_key" | "not_setup" | "unreachable" }
+  | ({ state: "ok" | "stale"; version: number } & DefinitionDiff);
+
+/** Is the agent set up, and does the deployed agent match agent-definition.ts? */
+export async function agentHealth(): Promise<AgentHealth> {
+  if (!process.env.ANTHROPIC_API_KEY) return { state: "no_key" };
+  if (!process.env.LUPI_AGENT_ID || !process.env.LUPI_ENVIRONMENT_ID) return { state: "not_setup" };
+  const agent = await deployedAgent();
+  if (!agent) return { state: "unreachable" };
+  const diff = diffDefinition(agent, { system: SYSTEM_PROMPT, tools: TOOLS });
+  return { state: diff.stale ? "stale" : "ok", version: agent.version, ...diff };
 }
 
 type ToolInput = Record<string, unknown>;
@@ -140,7 +182,7 @@ async function userMessageContent(message: string, context: string[], prior: Pri
       .map((t) => `User: ${t.message}\n\nAssistant: ${t.answer || "(no answer)"}`)
       .join("\n\n---\n\n")
       .slice(-60_000);
-    text = `Earlier in this conversation (with another model):\n\n${transcript}\n\n---\n\nNew message:\n${message}`;
+    text = `Earlier in this conversation (from a previous session):\n\n${transcript}\n\n---\n\nNew message:\n${message}`;
   }
   if (context.length) text += `\n\nFiles in context:\n${context.map((p) => `- ${p}`).join("\n")}`;
   blocks.push({ type: "text", text });
@@ -171,6 +213,8 @@ export { isModelId } from "./agent-definition";
 
 export async function runAgentTurn(opts: {
   sessionId?: string;
+  /** Agent version the chat's session was created on (saved with the chat). */
+  sessionAgentVersion?: number;
   message: string;
   context: string[];
   title?: string;
@@ -182,23 +226,57 @@ export async function runAgentTurn(opts: {
   const { agentId, environmentId, budgetCents } = config();
   const api = anthropic();
 
+  // A session keeps the agent version it was created on. If the agent was
+  // updated since (npm run agent:setup), or the session is gone, continue in a
+  // new session and give it the earlier turns as text.
+  const current = await deployedAgent();
   let sessionId = opts.sessionId;
+  let restarted: RestartReason | null = null;
+  if (sessionId) {
+    let sessionStatus: string | undefined;
+    let sessionVersion = opts.sessionAgentVersion;
+    try {
+      const s = await api.beta.sessions.retrieve(sessionId);
+      sessionStatus = s.status;
+      sessionVersion = s.agent.version;
+    } catch (e) {
+      if (e instanceof Anthropic.NotFoundError) sessionStatus = "missing";
+      else throw e;
+    }
+    restarted = restartReason({ currentVersion: current?.version, sessionVersion, sessionStatus });
+    if (restarted) sessionId = undefined;
+  }
+
+  let agentVersion = opts.sessionAgentVersion;
   if (!sessionId) {
     const model = MODELS.find((m) => m.id === (opts.model ?? DEFAULT_MODEL)) ?? MODELS[0];
     const session = await api.beta.sessions.create({
       // The model is fixed per session; the chat's choice overrides the agent's default.
-      agent: { type: "agent_with_overrides", id: agentId, model: { id: model.id, effort: model.effort } },
+      // Pin the version we checked against, when we know it.
+      agent: {
+        type: "agent_with_overrides",
+        id: agentId,
+        ...(current ? { version: current.version } : {}),
+        model: { id: model.id, effort: model.effort },
+      },
       environment_id: environmentId,
       title: opts.title?.slice(0, 120) || "Lupi chat",
       // Hard spend cap per conversation (minor units: "200" = $2.00).
       budget: { type: "limit", max_list_cost: { amount: budgetCents, currency: "USD" } },
     });
     sessionId = session.id;
+    agentVersion = session.agent.version;
     if (process.env.NODE_ENV !== "production") {
-      console.log(`[agent] session ${sessionId}: https://platform.claude.com/workspaces/default/sessions/${sessionId}`);
+      console.log(`[agent] session ${sessionId} (agent v${agentVersion}${restarted ? `, ${restarted}` : ""}): https://platform.claude.com/workspaces/default/sessions/${sessionId}`);
     }
   }
-  opts.emit({ type: "session", id: sessionId });
+  const isNewSession = sessionId !== opts.sessionId;
+  opts.emit({
+    type: "session",
+    id: sessionId,
+    agentVersion,
+    ...(restarted ? { restarted, notice: RESTART_NOTES[restarted] } : {}),
+  });
 
   // Stream first, then send, so no early events are missed.
   // Opt in to live previews so text streams while the model writes it.
@@ -213,7 +291,7 @@ export async function runAgentTurn(opts: {
 
   try {
     await api.beta.sessions.events.send(sessionId, {
-      events: [{ type: "user.message", content: await userMessageContent(opts.message, opts.context, opts.sessionId ? [] : opts.prior ?? []) }],
+      events: [{ type: "user.message", content: await userMessageContent(opts.message, opts.context, isNewSession ? opts.prior ?? [] : []) }],
     });
     opts.emit({ type: "status", text: "Thinking" });
 

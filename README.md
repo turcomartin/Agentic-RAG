@@ -69,7 +69,7 @@ npm run agent:setup    # creates the agent + environment, writes their IDs to .e
 npm run dev            # http://localhost:5173
 ```
 
-`.env` is git-ignored and only read on the server; the key never reaches the browser. Re-run `npm run agent:setup` after changing `app/.server/agent-definition.ts` to publish a new agent version. **Existing installs must re-run it once** to get the `render_chart` tool, the new `read_file` description and the Sonnet 5.5 default.
+`.env` is git-ignored and only read on the server; the key never reaches the browser. Re-run `npm run agent:setup` after changing `app/.server/agent-definition.ts` to publish a new agent version. **Existing installs must re-run it once** to get the `render_chart` tool, the new `read_file` description and the Sonnet 5.5 default. Then restart the server. Saved chats on an older agent version move to a new session on their next message (the chat shows a short note), and Settings warns when the deployed agent doesn't match `agent-definition.ts`.
 
 Each chat runs on Sonnet 5.5 unless you pick Opus 5.5 in the chat header. A Managed Agents session keeps one model, so switching model mid-chat starts a new session that receives the earlier turns as text.
 

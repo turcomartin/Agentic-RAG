@@ -7,10 +7,11 @@ import { AgentConfigError, isModelId, runAgentTurn, type AgentStreamEvent, type 
  * POST /api/agent — runs one agent turn and streams progress back as
  * newline-delimited JSON (one AgentStreamEvent per line).
  *
- * Body: { message: string, sessionId?: string, context?: string[], title?: string,
- *         model?: string, prior?: { message: string, answer: string }[] }
- * `model` applies when a new session starts; `prior` is the earlier conversation,
- * sent when the user switched model mid-chat (a new session is needed then).
+ * Body: { message: string, sessionId?: string, sessionAgentVersion?: number, context?: string[],
+ *         title?: string, model?: string, prior?: { message: string, answer: string }[] }
+ * `model` applies when a new session starts; `prior` is the earlier conversation.
+ * It is used only when a new session starts: after a model switch, after an
+ * agent update (`npm run agent:setup`), or when the old session is gone.
  */
 export async function action({ request }: Route.ActionArgs) {
   if (request.method !== "POST") throw data("Method not allowed", { status: 405 });
@@ -29,6 +30,10 @@ export async function action({ request }: Route.ActionArgs) {
   const context = Array.isArray(b.context)
     ? b.context.filter((c): c is string => typeof c === "string" && c.length < 1024).slice(0, 50)
     : [];
+  const sessionAgentVersion =
+    typeof b.sessionAgentVersion === "number" && Number.isInteger(b.sessionAgentVersion) && b.sessionAgentVersion > 0
+      ? b.sessionAgentVersion
+      : undefined;
   const title = typeof b.title === "string" ? b.title : undefined;
   const model = isModelId(b.model) ? b.model : undefined;
   const prior: PriorTurn[] = Array.isArray(b.prior)
@@ -51,7 +56,7 @@ export async function action({ request }: Route.ActionArgs) {
         }
       };
       try {
-        await runAgentTurn({ sessionId, message, context, title, model, prior, signal: request.signal, emit });
+        await runAgentTurn({ sessionId, sessionAgentVersion, message, context, title, model, prior, signal: request.signal, emit });
       } catch (e) {
         emit({ type: "error", message: errorMessage(e) });
         emit({ type: "done" });

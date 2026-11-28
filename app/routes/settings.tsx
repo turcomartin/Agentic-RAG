@@ -3,6 +3,7 @@ import type { Route } from "./+types/settings";
 import { Icon } from "~/components/icons";
 import { LupiMark } from "~/components/logo";
 import { ThemeToggle } from "~/components/theme-toggle";
+import { agentHealth } from "~/.server/agent";
 import { AGENT_NAME, DEFAULT_MODEL, MODELS, TOOLS } from "~/.server/agent-definition";
 import { READABLE_TYPES } from "~/.server/documents";
 import { DATA_DIR, MAX_UPLOAD_BYTES } from "~/.server/files";
@@ -13,7 +14,8 @@ export function meta({}: Route.MetaArgs) {
 }
 
 /** Read-only view of how this server is configured. Secrets are never sent to the browser. */
-export function loader() {
+export async function loader() {
+  const health = await agentHealth();
   const cents = process.env.LUPI_SESSION_BUDGET_CENTS ?? "200";
   return {
     apiKey: Boolean(process.env.ANTHROPIC_API_KEY),
@@ -27,6 +29,14 @@ export function loader() {
     readable: READABLE_TYPES,
     tools: TOOLS.map((t) => t.name),
     maxUpload: `${MAX_UPLOAD_BYTES / 1024 / 1024} MB`,
+    health: {
+      state: health.state,
+      version: "version" in health ? health.version : undefined,
+      missing: "missing" in health ? health.missing : [],
+      extra: "extra" in health ? health.extra : [],
+      changed: "changed" in health ? health.changed : [],
+      systemChanged: "systemChanged" in health ? health.systemChanged : false,
+    },
   };
 }
 
@@ -41,6 +51,8 @@ function Status({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
 
 export default function Settings({ loaderData: s }: Route.ComponentProps) {
   const ready = s.apiKey && Boolean(s.agentId) && Boolean(s.environmentId);
+  const h = s.health;
+  const stale = h.state === "stale";
   return (
     <div className="viewer-app">
       <header className="viewer-bar">
@@ -61,7 +73,7 @@ export default function Settings({ loaderData: s }: Route.ComponentProps) {
         <section className="card settings-card">
           <div className="settings-head">
             <h2 className="display-sm">Agent</h2>
-            <Status ok={ready} yes="Ready" no="Not set up" />
+            {stale ? <Status ok={false} yes="" no="Out of date" /> : <Status ok={ready} yes="Ready" no="Not set up" />}
           </div>
           <dl className="meta-list">
             <dt>Anthropic API key</dt>
@@ -69,7 +81,10 @@ export default function Settings({ loaderData: s }: Route.ComponentProps) {
               <Status ok={s.apiKey} yes="Set" no="Missing" />
             </dd>
             <dt>Agent</dt>
-            <dd className="mono small">{s.agentId || "—"}</dd>
+            <dd className="mono small">
+              {s.agentId || "—"}
+              {h.version ? ` (version ${h.version})` : ""}
+            </dd>
             <dt>Environment</dt>
             <dd className="mono small">{s.environmentId || "—"}</dd>
             <dt>Name</dt>
@@ -83,6 +98,23 @@ export default function Settings({ loaderData: s }: Route.ComponentProps) {
             <dt>Spend cap per chat</dt>
             <dd>{s.budget}</dd>
           </dl>
+          {stale && (
+            <div role="status" className="setup-banner small">
+              <p>
+                The deployed agent doesn't match this app's agent definition. Run <code>npm run agent:setup</code> to update the
+                agent, then restart the server.
+              </p>
+              <ul>
+                {h.missing.length > 0 && <li>Missing tools: {h.missing.join(", ")}</li>}
+                {h.extra.length > 0 && <li>Old tools: {h.extra.join(", ")}</li>}
+                {h.changed.length > 0 && <li>Changed tool descriptions: {h.changed.join(", ")}</li>}
+                {h.systemChanged && <li>Changed system prompt</li>}
+              </ul>
+            </div>
+          )}
+          {ready && h.state === "unreachable" && (
+            <p className="small muted">Couldn't read the deployed agent from the Anthropic API, so its version wasn't checked.</p>
+          )}
           {!ready && (
             <p className="setup-banner small">
               Add <code>ANTHROPIC_API_KEY</code> to <code>.env</code>, run <code>npm run agent:setup</code>, then restart the server.

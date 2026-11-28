@@ -10,7 +10,7 @@ import { baseName } from "~/data/library";
 
 /* Mirrors AgentStreamEvent in app/.server/agent.ts (kept separate so no server code reaches the client). */
 type StreamEvent =
-  | { type: "session"; id: string }
+  | { type: "session"; id: string; agentVersion?: number; restarted?: string; notice?: string }
   | { type: "status"; text: string }
   | { type: "step"; id: string; tool: string; target: string; state: "running" | "done" | "error"; detail?: string }
   | { type: "text_delta"; id: string; index: number; text: string }
@@ -37,6 +37,8 @@ export type LiveTurn = {
   order: string[];
   created: string[];
   error?: string;
+  /** e.g. "The agent was updated. This chat continues in a new session." */
+  notice?: string;
   done: boolean;
   /** Loaded from a saved chat: show at once, no typing effect. */
   restored?: boolean;
@@ -54,6 +56,7 @@ export type SavedTurn = {
   created: string[];
   error?: string;
   stopped?: boolean;
+  notice?: string;
 };
 export type SavedBlock = { type: "text"; text: string } | { type: "chart"; spec: ChartSpec };
 
@@ -90,6 +93,7 @@ export function fromSaved(t: SavedTurn): LiveTurn {
     order,
     created: t.created,
     error: t.error,
+    notice: t.notice,
     done: true,
     restored: true,
   };
@@ -115,6 +119,7 @@ function toSaved(t: LiveTurn): SavedTurn {
     created: t.created,
     error: t.error,
     stopped: t.status === "Stopped" || undefined,
+    notice: t.notice,
   };
 }
 
@@ -129,6 +134,7 @@ export function useAgentChat({
   initialTurns = [],
   initialSessionId,
   initialSessionModel,
+  initialSessionAgentVersion,
   model,
   onFileCreated,
   onSaved,
@@ -139,6 +145,8 @@ export function useAgentChat({
   initialSessionId?: string;
   /** The model the saved session runs on. */
   initialSessionModel?: string;
+  /** The agent version the saved session was created on. */
+  initialSessionAgentVersion?: number;
   /** The model picked in the UI for the next message. */
   model: string;
   onFileCreated?: () => void;
@@ -150,6 +158,7 @@ export function useAgentChat({
   const sessionId = useRef<string | undefined>(initialSessionId);
   // A session's model is fixed. Changing model starts a new session that gets the earlier turns as text.
   const sessionModel = useRef<string | undefined>(initialSessionId ? initialSessionModel : undefined);
+  const sessionAgentVersion = useRef<number | undefined>(initialSessionId ? initialSessionAgentVersion : undefined);
   const abortRef = useRef<AbortController | null>(null);
   const cbRef = useRef({ onFileCreated, onSaved });
   cbRef.current = { onFileCreated, onSaved };
@@ -173,6 +182,7 @@ export function useAgentChat({
           title: chatTitle,
           sessionId: sessionId.current,
           sessionModel: sessionModel.current,
+          sessionAgentVersion: sessionAgentVersion.current,
           model,
           context,
           turns: all.map(toSaved),
@@ -191,10 +201,13 @@ export function useAgentChat({
         ...turnsRef.current,
         { id, message, files: context, status: "Thinking", steps: [], segments: [], charts: [], order: [], created: [], done: false },
       ];
-      let prior: { message: string; answer: string }[] = [];
+      // The earlier turns go along with every message. The server uses them only
+      // when it starts a new session: after a model switch, an agent update, or
+      // when the old session is gone.
+      const prior = turnsRef.current.slice(0, -1).map((t) => ({ message: t.message, answer: turnAnswer(t) }));
       if (sessionId.current && sessionModel.current !== model) {
-        prior = turnsRef.current.slice(0, -1).map((t) => ({ message: t.message, answer: turnAnswer(t) }));
         sessionId.current = undefined;
+        sessionAgentVersion.current = undefined;
       }
       setTurnsState(turnsRef.current);
       setRunning(true);
@@ -204,8 +217,10 @@ export function useAgentChat({
       const apply = (ev: StreamEvent) => {
         switch (ev.type) {
           case "session":
+            if (ev.id !== sessionId.current) sessionModel.current = model;
             sessionId.current = ev.id;
-            sessionModel.current = model;
+            sessionAgentVersion.current = ev.agentVersion ?? sessionAgentVersion.current;
+            if (ev.notice) update(id, (t) => ({ ...t, notice: ev.notice }));
             break;
           case "chart":
             update(id, (t) =>
@@ -262,7 +277,15 @@ export function useAgentChat({
         const res = await fetch("/api/agent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, context, sessionId: sessionId.current, title, model, prior }),
+          body: JSON.stringify({
+            message,
+            context,
+            sessionId: sessionId.current,
+            sessionAgentVersion: sessionAgentVersion.current,
+            title,
+            model,
+            prior,
+          }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
@@ -448,6 +471,11 @@ export function LiveAgentTurn({
   return (
     <>
       <UserMessage files={turn.files.map((key) => ({ name: baseName(key), tone: toneFor(key) }))}>{turn.message}</UserMessage>
+      {turn.notice && (
+        <p role="status" className="session-notice small muted">
+          {turn.notice}
+        </p>
+      )}
       <AgentTurn scanning={active} live>
         {(active || turn.steps.length === 0) && !hasContent && (
           <div className="status-line">

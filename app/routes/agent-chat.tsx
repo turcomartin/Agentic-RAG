@@ -10,6 +10,7 @@ import { ChurnTranscript, CompareTranscript, EmptyTranscript, useAgentSimulation
 import { getChat, type Chat } from "~/data/chats";
 import { baseName, fileKey, isFolder, toneOf, type TreeNode } from "~/data/library";
 import { DEFAULT_MODEL, MODELS } from "~/.server/agent-definition";
+import { agentHealth } from "~/.server/agent";
 import { loadChat } from "~/.server/chats";
 import { libraryTree } from "~/.server/library";
 
@@ -49,14 +50,25 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const agentReady = Boolean(
     process.env.ANTHROPIC_API_KEY && process.env.LUPI_AGENT_ID && process.env.LUPI_ENVIRONMENT_ID,
   );
+  // The deployed agent no longer matches agent-definition.ts (cached for a minute).
+  const agentStale = agentReady && (await agentHealth()).state === "stale";
   return {
     chat,
-    saved: saved ? { turns: saved.turns as SavedTurn[], sessionId: saved.sessionId, sessionModel: saved.sessionModel, model: saved.model } : null,
+    saved: saved
+      ? {
+          turns: saved.turns as SavedTurn[],
+          sessionId: saved.sessionId,
+          sessionModel: saved.sessionModel,
+          sessionAgentVersion: saved.sessionAgentVersion,
+          model: saved.model,
+        }
+      : null,
     models: MODELS.map(({ id, label, note }) => ({ id, label, note })),
     defaultModel: DEFAULT_MODEL as string,
     isDemo: Boolean(demo),
     tree,
     agentReady,
+    agentStale,
   };
 }
 
@@ -82,6 +94,7 @@ export default function AgentChat({ loaderData }: Route.ComponentProps) {
       isDemo={loaderData.isDemo}
       tree={loaderData.tree}
       agentReady={loaderData.agentReady}
+      agentStale={loaderData.agentStale}
     />
   );
 }
@@ -97,15 +110,17 @@ function ChatScreen({
   isDemo,
   tree,
   agentReady,
+  agentStale,
 }: {
   mountKey: string;
   chat: Chat;
-  saved: { turns: SavedTurn[]; sessionId?: string; sessionModel?: string; model?: string } | null;
+  saved: { turns: SavedTurn[]; sessionId?: string; sessionModel?: string; sessionAgentVersion?: number; model?: string } | null;
   models: { id: string; label: string; note: string }[];
   defaultModel: string;
   isDemo: boolean;
   tree: TreeNode[];
   agentReady: boolean;
+  agentStale: boolean;
 }) {
   const sim = useAgentSimulation(chat.id === "churn-findings");
   const [open, setOpen] = useState(() => new Set(chat.openFolders));
@@ -127,6 +142,7 @@ function ChatScreen({
     title: chat.title,
     initialTurns: saved?.turns,
     initialSessionId: saved?.sessionId,
+    initialSessionAgentVersion: saved?.sessionAgentVersion,
     onFileCreated: () => revalidator.revalidate(),
     onSaved: () => {
       // The first reply in a new chat gives it a permanent URL.
@@ -307,6 +323,11 @@ function ChatScreen({
               <p role="status" className="setup-banner small">
                 The agent isn't set up yet: add <code>ANTHROPIC_API_KEY</code> to <code>.env</code>, then run{" "}
                 <code>npm run agent:setup</code> and restart the server.
+              </p>
+            )}
+            {agentStale && (
+              <p role="status" className="setup-banner small">
+                The deployed agent is out of date. Run <code>npm run agent:setup</code> to update the agent.
               </p>
             )}
             <div className="composer-context">

@@ -2613,3 +2613,16 @@ a.avatar {
 .inline-rename-error {
   color: var(--orange-fg);
 }
+
+/* Shown when a chat moves to a new agent session (model switch, agent update). */
+.session-notice {
+  margin: 0;
+  text-align: center;
+}
+.setup-banner p,
+.setup-banner ul {
+  margin: 0;
+}
+.setup-banner ul {
+  padding-left: 1.2em;
+}

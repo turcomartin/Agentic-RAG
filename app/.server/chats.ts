@@ -24,6 +24,8 @@ export type SavedTurn = {
   created: string[];
   error?: string;
   stopped?: boolean;
+  /** Shown above the answer, e.g. when the chat moved to a new agent session. */
+  notice?: string;
 };
 export type SavedChat = {
   id: string;
@@ -33,6 +35,8 @@ export type SavedChat = {
   sessionId?: string;
   /** Model the saved agent session runs on. */
   sessionModel?: string;
+  /** Agent version the saved session was created on. */
+  sessionAgentVersion?: number;
   context: string[];
   turns: SavedTurn[];
   updatedAt: string;
@@ -83,6 +87,10 @@ export function parseChat(id: string, body: unknown): SavedChat {
     sessionId: typeof b.sessionId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(b.sessionId) ? b.sessionId : undefined,
     model: isModelId(b.model) ? b.model : undefined,
     sessionModel: isModelId(b.sessionModel) ? b.sessionModel : undefined,
+    sessionAgentVersion:
+      typeof b.sessionAgentVersion === "number" && Number.isInteger(b.sessionAgentVersion) && b.sessionAgentVersion > 0
+        ? b.sessionAgentVersion
+        : undefined,
     context: arr(b.context),
     updatedAt: new Date().toISOString(),
     turns: turns.map((raw) => {
@@ -106,6 +114,7 @@ export function parseChat(id: string, body: unknown): SavedChat {
         created: arr(t.created),
         error: t.error ? s(t.error, 2000) : undefined,
         stopped: t.stopped === true || undefined,
+        notice: t.notice ? s(t.notice, 300) : undefined,
         steps: (Array.isArray(t.steps) ? t.steps.slice(0, 200) : []).map((rs) => {
           const st = (rs ?? {}) as Record<string, unknown>;
           const state = st.state === "error" ? "error" : "done";

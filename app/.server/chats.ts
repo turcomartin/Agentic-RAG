@@ -37,6 +37,10 @@ export type SavedChat = {
   sessionModel?: string;
   /** Agent version the saved session was created on. */
   sessionAgentVersion?: number;
+  /** The session can't take new messages (terminated or archived on the platform). */
+  sessionEnded?: boolean;
+  /** Set when the chat was imported from a Claude Platform session (that session's id). */
+  importedFrom?: string;
   context: string[];
   turns: SavedTurn[];
   updatedAt: string;
@@ -58,7 +62,9 @@ export async function loadChat(id: string): Promise<SavedChat | undefined> {
   }
 }
 
-export async function listChats(): Promise<Pick<SavedChat, "id" | "title" | "updatedAt">[]> {
+export type ChatSummary = Pick<SavedChat, "id" | "title" | "updatedAt" | "sessionId" | "importedFrom">;
+
+export async function listChats(): Promise<ChatSummary[]> {
   let names: string[];
   try {
     names = await fs.readdir(CHATS_DIR);
@@ -69,7 +75,7 @@ export async function listChats(): Promise<Pick<SavedChat, "id" | "title" | "upd
   for (const n of names) {
     if (!n.endsWith(".json")) continue;
     const c = await loadChat(n.slice(0, -5));
-    if (c) out.push({ id: c.id, title: c.title, updatedAt: c.updatedAt });
+    if (c) out.push({ id: c.id, title: c.title, updatedAt: c.updatedAt, sessionId: c.sessionId, importedFrom: c.importedFrom });
   }
   return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -91,6 +97,7 @@ export function parseChat(id: string, body: unknown): SavedChat {
       typeof b.sessionAgentVersion === "number" && Number.isInteger(b.sessionAgentVersion) && b.sessionAgentVersion > 0
         ? b.sessionAgentVersion
         : undefined,
+    sessionEnded: b.sessionEnded === true || undefined,
     context: arr(b.context),
     updatedAt: new Date().toISOString(),
     turns: turns.map((raw) => {

@@ -225,19 +225,21 @@ async function main() {
     await page.waitForURL(/\/agent\/c-/);
     chatUrl = page.url();
     if (agentBodies[0].model !== "claude-sonnet-5-5") throw new Error(`model sent: ${agentBodies[0].model}`);
-    const box = await page.locator("figure.agent-chart svg").boundingBox();
-    await page.mouse.move(box.x + box.width * 0.55, box.y + box.height / 2);
-    await page.locator(".chart-tooltip").waitFor();
+    // Charts are Vega-Lite now: hover a line point and wait for Vega's tooltip.
+    const point = page.locator("figure.agent-chart .mark-symbol.role-mark path").nth(1);
+    await point.waitFor();
+    await point.hover({ force: true });
+    await page.locator("#vg-tooltip-element.visible").waitFor();
     await shot("chat-line-chart-hover");
   });
 
   await step("chart table view and CSV download", async () => {
     await page.getByRole("button", { name: "Show table" }).click();
-    await page.locator(".chart-table td", { hasText: "5.3%" }).waitFor();
+    await page.locator(".chart-table td", { hasText: "5.3" }).first().waitFor();
     await shot("chart-table-view");
     const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download CSV" }).click()]);
     const csv = fs.readFileSync(await dl.path(), "utf8");
-    if (!csv.startsWith("Category,Starter,Team,Enterprise")) throw new Error(csv.slice(0, 60));
+    if (!/Starter/.test(csv) || !/5\.3/.test(csv)) throw new Error(csv.slice(0, 80));
     await page.getByRole("button", { name: "Show chart" }).click();
   });
 

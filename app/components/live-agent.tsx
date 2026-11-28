@@ -135,6 +135,7 @@ export function useAgentChat({
   initialSessionId,
   initialSessionModel,
   initialSessionAgentVersion,
+  initialSessionEnded = false,
   model,
   onFileCreated,
   onSaved,
@@ -147,6 +148,8 @@ export function useAgentChat({
   initialSessionModel?: string;
   /** The agent version the saved session was created on. */
   initialSessionAgentVersion?: number;
+  /** The saved session was terminated or archived; the next message starts a new one. */
+  initialSessionEnded?: boolean;
   /** The model picked in the UI for the next message. */
   model: string;
   onFileCreated?: () => void;
@@ -159,10 +162,13 @@ export function useAgentChat({
   // A session's model is fixed. Changing model starts a new session that gets the earlier turns as text.
   const sessionModel = useRef<string | undefined>(initialSessionId ? initialSessionModel : undefined);
   const sessionAgentVersion = useRef<number | undefined>(initialSessionId ? initialSessionAgentVersion : undefined);
+  const [sessionEnded, setSessionEnded] = useState(Boolean(initialSessionId && initialSessionEnded));
+  const endedRef = useRef(sessionEnded);
   // Files the current session has already received. Each file is sent once per session,
   // so a PDF is not attached again with every message.
   const [sentFiles, setSentFiles] = useState<string[]>(() =>
-    initialSessionId ? [...new Set(initialTurns.flatMap((t) => t.files))] : [],
+    // An ended session gets nothing more; the next message starts a new one that gets every file.
+    initialSessionId && !initialSessionEnded ? [...new Set(initialTurns.flatMap((t) => t.files))] : [],
   );
   const sentRef = useRef(sentFiles);
   const abortRef = useRef<AbortController | null>(null);
@@ -189,6 +195,7 @@ export function useAgentChat({
           sessionId: sessionId.current,
           sessionModel: sessionModel.current,
           sessionAgentVersion: sessionAgentVersion.current,
+          sessionEnded: endedRef.current,
           model,
           context,
           turns: all.map(toSaved),
@@ -204,10 +211,10 @@ export function useAgentChat({
     async (message: string, context: string[]) => {
       const id = Date.now();
       // The earlier turns go along with every message. The server uses them only
-      // when it starts a new session: after a model switch, an agent update, or
-      // when the old session is gone.
+      // when it starts a new session: after a model switch, an agent update, an
+      // ended (imported) session, or when the old session is gone.
       const prior = turnsRef.current.map((t) => ({ message: t.message, answer: turnAnswer(t) }));
-      if (sessionId.current && sessionModel.current !== model) {
+      if (sessionId.current && (sessionModel.current !== model || endedRef.current)) {
         sessionId.current = undefined;
         sessionAgentVersion.current = undefined;
       }
@@ -230,6 +237,8 @@ export function useAgentChat({
             sessionId.current = ev.id;
             sessionAgentVersion.current = ev.agentVersion ?? sessionAgentVersion.current;
             if (ev.notice) update(id, (t) => ({ ...t, notice: ev.notice }));
+            endedRef.current = false;
+            setSessionEnded(false);
             // The message reached the session. After a server-side restart the new
             // session got every file in context, not only the new ones.
             sentRef.current = [...new Set([...(ev.restarted ? [] : sentRef.current), ...(ev.restarted ? context : newFiles)])];
@@ -346,7 +355,7 @@ export function useAgentChat({
   const readingFiles =
     running && last ? last.steps.filter((s) => s.state === "running" && s.tool === "Read").map((s) => s.target) : [];
 
-  return { turns, running, send, stop, readingFiles, sentFiles };
+  return { turns, running, send, stop, readingFiles, sentFiles, sessionEnded };
 }
 
 /**

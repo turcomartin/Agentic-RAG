@@ -6,6 +6,8 @@ import { diffDefinition, RESTART_NOTES, restartReason, type DefinitionDiff, type
 import { docKind, IMAGE_TYPES, readForAgent, type ResultBlock } from "./documents";
 import { fileInfo, LibraryError, listDir, resolveExisting, search, writeFile } from "./library";
 import { parseChart, type ChartSpec } from "~/data/chart";
+import { describeStep } from "./steps";
+import { FILES_FOOTER, PRIOR_HEADER, PRIOR_SPLIT } from "./session-import";
 
 /**
  * Drives one user turn of a Claude Managed Agents session.
@@ -143,26 +145,6 @@ async function runTool(name: string, input: ToolInput): Promise<ToolOutcome> {
   }
 }
 
-function describeStep(name: string, input: ToolInput) {
-  const p = str(input.path);
-  switch (name) {
-    case "list_dir":
-      return { label: "Opened folder", target: p || "My files" };
-    case "read_file":
-      return { label: "Read", target: p ?? "" };
-    case "search":
-      return { label: "Searched for", target: `“${str(input.query) ?? ""}”${p ? ` in ${p}` : ""}` };
-    case "file_info":
-      return { label: "Checked", target: p ?? "" };
-    case "write_file":
-      return { label: "Created", target: p ?? "" };
-    case "render_chart":
-      return { label: "Charted", target: str(input.title) ?? "" };
-    default:
-      return { label: name, target: "" };
-  }
-}
-
 export type PriorTurn = { message: string; answer: string };
 
 /** Max size of PDFs and images attached directly to one message. */
@@ -182,9 +164,9 @@ async function userMessageContent(message: string, context: string[], prior: Pri
       .map((t) => `User: ${t.message}\n\nAssistant: ${t.answer || "(no answer)"}`)
       .join("\n\n---\n\n")
       .slice(-60_000);
-    text = `Earlier in this conversation (from a previous session):\n\n${transcript}\n\n---\n\nNew message:\n${message}`;
+    text = `${PRIOR_HEADER}\n\n${transcript}${PRIOR_SPLIT}${message}`;
   }
-  if (context.length) text += `\n\nFiles in context:\n${context.map((p) => `- ${p}`).join("\n")}`;
+  if (context.length) text += `${FILES_FOOTER}${context.map((p) => `- ${p}`).join("\n")}`;
   blocks.push({ type: "text", text });
 
   let budget = MAX_ATTACH_BYTES;

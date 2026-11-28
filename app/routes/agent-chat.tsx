@@ -61,6 +61,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
           sessionModel: saved.sessionModel,
           sessionAgentVersion: saved.sessionAgentVersion,
           model: saved.model,
+          sessionEnded: saved.sessionEnded === true,
+          imported: Boolean(saved.importedFrom),
         }
       : null,
     models: MODELS.map(({ id, label, note }) => ({ id, label, note })),
@@ -114,7 +116,15 @@ function ChatScreen({
 }: {
   mountKey: string;
   chat: Chat;
-  saved: { turns: SavedTurn[]; sessionId?: string; sessionModel?: string; sessionAgentVersion?: number; model?: string } | null;
+  saved: {
+    turns: SavedTurn[];
+    sessionId?: string;
+    sessionModel?: string;
+    sessionAgentVersion?: number;
+    model?: string;
+    sessionEnded: boolean;
+    imported: boolean;
+  } | null;
   models: { id: string; label: string; note: string }[];
   defaultModel: string;
   isDemo: boolean;
@@ -143,6 +153,7 @@ function ChatScreen({
     initialTurns: saved?.turns,
     initialSessionId: saved?.sessionId,
     initialSessionAgentVersion: saved?.sessionAgentVersion,
+    initialSessionEnded: saved?.sessionEnded,
     onFileCreated: () => revalidator.revalidate(),
     onSaved: () => {
       // The first reply in a new chat gives it a permanent URL.
@@ -150,6 +161,9 @@ function ChatScreen({
       else revalidator.revalidate();
     },
   });
+  // An ended platform session is read-only until the user starts a new one.
+  const [continueNew, setContinueNew] = useState(false);
+  const readOnly = agent.sessionEnded && !continueNew;
   const keys = useMemo(() => fileKeys(tree), [tree]);
   const keySet = useMemo(() => new Set(keys), [keys]);
   const upload = useUpload("", (paths) => {
@@ -325,6 +339,26 @@ function ChatScreen({
           </div>
         </div>
 
+        {readOnly ? (
+          <div className="composer-wrap">
+            <div className="composer ended-banner" role="status">
+              <p className="small">
+                <span className="strong">This session has ended on the Claude Platform.</span>{" "}
+                <span className="muted">You can read it here. To ask more, continue in a new session; it gets this conversation as context.</span>
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setContinueNew(true);
+                  requestAnimationFrame(() => composerRef.current?.focus());
+                }}
+              >
+                Continue in a new session
+              </button>
+            </div>
+          </div>
+        ) : (
         <form
           className="composer-wrap"
           onSubmit={(e) => {
@@ -342,6 +376,11 @@ function ChatScreen({
             {agentStale && (
               <p role="status" className="setup-banner small">
                 The deployed agent is out of date. Run <code>npm run agent:setup</code> to update the agent.
+              </p>
+            )}
+            {agent.sessionEnded && (
+              <p role="status" className="small muted">
+                Your next message starts a new session with this conversation as context.
               </p>
             )}
             <div className="composer-context">
@@ -459,6 +498,7 @@ function ChatScreen({
             </div>
           </div>
         </form>
+        )}
       </main>
 
       {sheetOpen && (

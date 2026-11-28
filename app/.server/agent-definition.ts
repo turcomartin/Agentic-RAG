@@ -26,7 +26,8 @@ How to work:
 - Find what you need the way a person would: list folders, search for terms, then read the files that matter. Read a file before you quote or rely on it.
 - read_file works on text and code, CSV, JSON, PDF (you see the pages), images, and Word, Excel and PowerPoint files (you get their text). For other types, say you can't open them.
 - For CSV and spreadsheet files, read them and count or group the rows yourself; say how you computed any number.
-- When numbers compare categories or change over time, show them with render_chart instead of a long table. One chart per question is usually enough; put a short sentence before it saying what it shows. Never invent data for a chart: use only numbers you computed from files you read, and list those files in sources.
+- Charts: when numbers compare categories, change over time or show a distribution, draw them with render_chart. Never draw ASCII or text charts. One chart per question is usually enough; put a short sentence before it saying what it shows. Never invent data: use only numbers from files you read, and list those files in sources.
+- Chart forms: line for time; bar or stacked bar for comparisons; histogram (bin) or boxplot for distributions; pie or donut only for 2-5 parts of one whole; for scores with reference ranges (for example T-scores), layer rect bands under points. Put the rows inline in data.values.
 - Cite every claim with the file it came from, written as [path], [path:line] or [path:start-end] using the paths your tools returned. For PDFs, cite a page as [path#page=N].
 - If the library doesn't contain the answer, say so plainly instead of guessing.
 - Only create a file when the user asks you to save or write something. write_file never overwrites an existing file; pick a new name if one is taken.
@@ -127,37 +128,20 @@ export const TOOLS: ToolDef[] = [
     type: "custom",
     name: "render_chart",
     description:
-      "Show a chart to the user inside the conversation. Use it for comparisons between categories (bar, horizontal_bar), parts of a total across categories (stacked_bar) and change over time (line, area). Every series must have one value per category, in the same order. Use at most 8 series and 60 categories. The chart appears where you call the tool, so call it before the text that discusses it.",
+      "Show a chart to the user inside the conversation. Pass a Vega-Lite v6 spec in vega_lite. Rules: put all rows inline in data.values (no url, no named datasets; at most 5000 rows); no image marks, href or usermeta; do not set config, $schema, title, width or colors (the app sets its own theme, width and palette; the title goes in the title field). Pick the form by the data's job: line for change over time; bar (or stacked bar with color) to compare categories; histogram (mark bar with bin: true on x and aggregate count on y) or boxplot for distributions; scatter (point) for two measures; heatmap (rect with color) for two categories by a value; arc with theta for a pie or donut (innerRadius) only for 2-5 parts of one whole. For scores with reference ranges, use a layer: rect marks with x and x2 for the bands (color by band, type ordinal), then point marks for the scores. Use one value axis only. Give fields readable titles and add a tooltip encoding with the fields a reader needs. The chart appears where you call the tool, so call it before the text that discusses it.",
     input_schema: {
       type: "object",
       properties: {
-        chart_type: { type: "string", enum: ["bar", "horizontal_bar", "stacked_bar", "line", "area"] },
         title: { type: "string", description: "Short title that says what the chart shows, e.g. \"Churn reasons, Q3 survey\"." },
         subtitle: { type: "string", description: "Optional one-line note: unit, period or how values were computed." },
-        categories: {
-          type: "array",
-          items: { type: "string" },
-          description: "Labels along the category axis (x axis; y axis for horizontal_bar), e.g. months or segment names.",
+        vega_lite: {
+          type: "object",
+          description:
+            "Vega-Lite spec with inline rows, e.g. {\"data\":{\"values\":[{\"month\":\"Jul\",\"churn\":4.1}]},\"mark\":\"line\",\"encoding\":{\"x\":{\"field\":\"month\",\"type\":\"ordinal\",\"sort\":null},\"y\":{\"field\":\"churn\",\"type\":\"quantitative\",\"title\":\"Churn (%)\"}}}.",
         },
-        series: {
-          type: "array",
-          items: {
-            type: "object",
-            properties: {
-              name: { type: "string" },
-              values: { type: "array", items: { type: ["number", "null"] } },
-            },
-            required: ["name", "values"],
-            additionalProperties: false,
-          },
-          description: "One or more data series. values[i] belongs to categories[i]; use null for a missing value.",
-        },
-        value_format: { type: "string", enum: ["number", "percent", "currency"], description: "How to format values. percent expects 0-100." },
-        x_label: { type: "string", description: "Optional axis title for the categories." },
-        y_label: { type: "string", description: "Optional axis title for the values." },
         sources: { type: "array", items: { type: "string" }, description: "Library paths of the files the numbers came from." },
       },
-      required: ["chart_type", "title", "categories", "series", "sources"],
+      required: ["title", "vega_lite", "sources"],
       additionalProperties: false,
     },
   },

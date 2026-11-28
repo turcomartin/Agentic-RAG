@@ -1,24 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { data, Link } from "react-router";
+import { data, Link, useRevalidator } from "react-router";
 import type { Route } from "./+types/agent-chat";
 import { FileNavigator } from "~/components/file-navigator";
 import { Icon } from "~/components/icons";
 import { LupiMark } from "~/components/logo";
-import {
-  AgentTurn,
-  ChurnTranscript,
-  CompareTranscript,
-  EmptyTranscript,
-  UserMessage,
-  useAgentSimulation,
-} from "~/components/transcripts";
+import { LiveAgentTurn, useAgentChat } from "~/components/live-agent";
+import { ChurnTranscript, CompareTranscript, EmptyTranscript, useAgentSimulation } from "~/components/transcripts";
 import { getChat, type Chat } from "~/data/chats";
-import { toneOf } from "~/data/library";
+import { baseName, toneOf, type TreeNode } from "~/data/library";
+import { libraryTree } from "~/.server/library";
 
-export function loader({ params }: Route.LoaderArgs) {
+export async function loader({ params }: Route.LoaderArgs) {
   const chat = getChat(params.chatId);
   if (!chat) throw data("Conversation not found", { status: 404 });
-  return { chat };
+  const agentReady = Boolean(
+    process.env.ANTHROPIC_API_KEY && process.env.LUPI_AGENT_ID && process.env.LUPI_ENVIRONMENT_ID,
+  );
+  return { chat, tree: await libraryTree(), agentReady };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -27,18 +25,25 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export default function AgentChat({ loaderData }: Route.ComponentProps) {
   // Remount per conversation so its local state starts fresh.
-  return <ChatScreen key={loaderData.chat.id} chat={loaderData.chat} />;
+  return (
+    <ChatScreen
+      key={loaderData.chat.id}
+      chat={loaderData.chat}
+      tree={loaderData.tree}
+      agentReady={loaderData.agentReady}
+    />
+  );
 }
 
-type Sent = { id: number; text: string; files: string[] };
-
-function ChatScreen({ chat }: { chat: Chat }) {
+function ChatScreen({ chat, tree, agentReady }: { chat: Chat; tree: TreeNode[]; agentReady: boolean }) {
   const sim = useAgentSimulation(chat.id === "churn-findings");
   const [open, setOpen] = useState(() => new Set(chat.openFolders));
   const [context, setContext] = useState(chat.initialContext);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draft, setDraft] = useState("");
-  const [sent, setSent] = useState<Sent[]>([]);
+  const revalidator = useRevalidator();
+  const agent = useAgentChat({ title: chat.title, onFileCreated: () => revalidator.revalidate() });
+  const busy = sim.running || agent.running;
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -52,8 +57,8 @@ function ChatScreen({ chat }: { chat: Chat }) {
   }, [sim.agentOpenedFolders.join()]);
 
   useEffect(() => {
-    if (sent.length) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [sent.length]);
+    if (agent.turns.length) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [agent.turns]);
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -78,17 +83,19 @@ function ChatScreen({ chat }: { chat: Chat }) {
 
   function send() {
     const text = draft.trim();
-    if (!text || sim.running) return;
-    setSent((prev) => [...prev, { id: Date.now(), text, files: context }]);
+    if (!text || busy) return;
+    agent.send(text, context);
     setDraft("");
   }
 
+  const toneFor = (key: string) => toneOf(key, tree) ?? "gray";
   const navigatorProps = {
+    tree,
     open,
     onToggleFolder: toggleFolder,
     context,
     onToggleFile: toggleFile,
-    readingFile: sim.readingFile,
+    readingFiles: [...(sim.readingFile ? [sim.readingFile] : []), ...agent.readingFiles],
   };
 
   return (
@@ -149,9 +156,14 @@ function ChatScreen({ chat }: { chat: Chat }) {
               <ChurnTranscript step={sim.step} running={sim.running} onReplay={sim.replay} onSuggest={suggest} />
             )}
             {chat.id === "survey-q2-vs-q3" && <CompareTranscript onSuggest={suggest} />}
-            {chat.id === "new" && sent.length === 0 && <EmptyTranscript onSuggest={suggest} />}
-            {sent.map((m) => (
-              <SentTurn key={m.id} message={m} />
+            {chat.id === "new" && agent.turns.length === 0 && <EmptyTranscript onSuggest={suggest} />}
+            {chat.id !== "new" && agent.turns.length === 0 && (
+              <p className="demo-note small muted">
+                Above is an example conversation. Anything you send from here goes to the live agent.
+              </p>
+            )}
+            {agent.turns.map((t) => (
+              <LiveAgentTurn key={t.id} turn={t} toneFor={toneFor} />
             ))}
             <div ref={endRef} />
           </div>
@@ -165,12 +177,18 @@ function ChatScreen({ chat }: { chat: Chat }) {
           }}
         >
           <div className="composer">
+            {!agentReady && (
+              <p role="status" className="setup-banner small">
+                The agent isn't set up yet: add <code>ANTHROPIC_API_KEY</code> to <code>.env</code>, then run{" "}
+                <code>npm run agent:setup</code> and restart the server.
+              </p>
+            )}
             <div className="composer-context">
               <span className="small muted">In context</span>
-              {context.map((name) => (
-                <span key={name} className={`chip chip-removable mono tone-${toneOf(name) ?? "gray"}`}>
-                  {name}
-                  <button type="button" aria-label={`Remove ${name}`} onClick={() => toggleFile(name)}>
+              {context.map((key) => (
+                <span key={key} title={key} className={`chip chip-removable mono tone-${toneFor(key)}`}>
+                  {baseName(key)}
+                  <button type="button" aria-label={`Remove ${baseName(key)}`} onClick={() => toggleFile(key)}>
                     <Icon name="close" size={12} strokeWidth={2.6} />
                   </button>
                 </span>
@@ -211,9 +229,14 @@ function ChatScreen({ chat }: { chat: Chat }) {
               >
                 @
               </button>
-              <span className="small muted composer-note">Agent may create or edit files in this folder</span>
-              {sim.running ? (
-                <button type="button" aria-label="Stop" className="send-btn send-btn-stop" onClick={sim.stop}>
+              <span className="small muted composer-note">Agent can read your library and create new files</span>
+              {busy ? (
+                <button
+                  type="button"
+                  aria-label="Stop"
+                  className="send-btn send-btn-stop"
+                  onClick={agent.running ? agent.stop : sim.stop}
+                >
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24">
                     <rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" />
                   </svg>
@@ -256,17 +279,3 @@ function ChatScreen({ chat }: { chat: Chat }) {
   );
 }
 
-function SentTurn({ message }: { message: Sent }) {
-  return (
-    <>
-      <UserMessage files={message.files.map((name) => ({ name, tone: toneOf(name) ?? "gray" }))}>
-        {message.text}
-      </UserMessage>
-      <AgentTurn>
-        <p className="prose-p muted">
-          This preview isn't connected to an agent backend yet, so new questions can't be answered.
-        </p>
-      </AgentTurn>
-    </>
-  );
-}

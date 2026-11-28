@@ -1,20 +1,22 @@
 import { useState } from "react";
 import { Icon, type IconName } from "./icons";
-import { isFolder, TREE, type Tone, type TreeNode } from "~/data/library";
+import { fileKey, isFolder, type Tone, type TreeNode } from "~/data/library";
 
 type Props = {
+  tree: TreeNode[];
   open: Set<string>;
   onToggleFolder: (id: string) => void;
+  /** Keys (library paths) of files in the chat's context. */
   context: string[];
-  onToggleFile: (name: string) => void;
-  /** File the agent is currently reading, highlighted live. */
-  readingFile?: string | null;
+  onToggleFile: (key: string) => void;
+  /** Keys of files the agent is reading right now, highlighted live. */
+  readingFiles?: string[];
   idPrefix?: string;
 };
 
 type Row =
   | { kind: "folder"; id: string; name: string; depth: number; expanded: boolean }
-  | { kind: "file"; name: string; icon: IconName; tone: Tone; isNew?: boolean; depth: number };
+  | { kind: "file"; key: string; name: string; icon: IconName; tone: Tone; isNew?: boolean; depth: number };
 
 function flatten(nodes: TreeNode[], open: Set<string>, filter: string, depth = 0): Row[] {
   const rows: Row[] = [];
@@ -26,16 +28,16 @@ function flatten(nodes: TreeNode[], open: Set<string>, filter: string, depth = 0
       rows.push({ kind: "folder", id: n.id, name: n.name, depth, expanded });
       if (expanded) rows.push(...children);
     } else if (!filter || n.name.toLowerCase().includes(filter)) {
-      rows.push({ kind: "file", name: n.name, icon: n.icon, tone: n.tone, isNew: n.isNew, depth });
+      rows.push({ kind: "file", key: fileKey(n), name: n.name, icon: n.icon, tone: n.tone, isNew: n.isNew, depth });
     }
   }
   return rows;
 }
 
 /** Folder tree; clicking a file adds it to (or removes it from) the chat's context. */
-export function FileNavigator({ open, onToggleFolder, context, onToggleFile, readingFile, idPrefix = "nav" }: Props) {
+export function FileNavigator({ tree, open, onToggleFolder, context, onToggleFile, readingFiles = [], idPrefix = "nav" }: Props) {
   const [filter, setFilter] = useState("");
-  const rows = flatten(TREE, open, filter.trim().toLowerCase());
+  const rows = flatten(tree, open, filter.trim().toLowerCase());
 
   return (
     <>
@@ -76,11 +78,11 @@ export function FileNavigator({ open, onToggleFolder, context, onToggleFile, rea
               </li>
             );
           }
-          const inCtx = context.includes(row.name);
-          const here = row.name === readingFile;
+          const inCtx = context.includes(row.key);
+          const here = readingFiles.includes(row.key);
           const state = here ? "reading" : inCtx ? "in-context" : undefined;
           return (
-            <li role="none" key={`f-${row.name}`}>
+            <li role="none" key={`f-${row.key}`}>
               <button
                 type="button"
                 role="treeitem"
@@ -88,7 +90,8 @@ export function FileNavigator({ open, onToggleFolder, context, onToggleFile, rea
                 data-state={state}
                 className="tree-row tree-file"
                 style={pad}
-                onClick={() => onToggleFile(row.name)}
+                title={row.key}
+                onClick={() => onToggleFile(row.key)}
               >
                 <span aria-hidden="true" className="chev chev-hidden" />
                 <Icon name={row.icon} size={16} className={`tone-${row.tone}-icon`} />

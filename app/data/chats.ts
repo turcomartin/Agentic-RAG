@@ -1,4 +1,7 @@
-/** Conversations from the design. Mock data until an agent backend exists. */
+/**
+ * Conversations. The first two replay example transcripts from the design;
+ * any message you send (in any chat) goes to the live agent.
+ */
 export type Chat = {
   id: string;
   title: string;
@@ -16,16 +19,16 @@ export const CHATS: Chat[] = [
     title: "Churn findings from Q3 study",
     shortTitle: "Q3 churn drivers",
     workspace: "Research / Q3 Market Study",
-    initialContext: ["q3-market-report.pdf", "survey-responses.csv"],
-    openFolders: ["research", "q3"],
+    initialContext: ["Research/Q3 Market Study/q3-market-report.md", "Research/Q3 Market Study/survey-responses.csv"],
+    openFolders: ["Research", "Research/Q3 Market Study"],
   },
   {
     id: "survey-q2-vs-q3",
     title: "Survey Q2 vs Q3",
     shortTitle: "Survey Q2 vs Q3",
     workspace: "Datasets",
-    initialContext: ["survey-q2.csv", "survey-q3.csv"],
-    openFolders: ["datasets"],
+    initialContext: ["Datasets/survey-q2.csv", "Datasets/survey-q3.csv"],
+    openFolders: ["Datasets"],
   },
 ];
 

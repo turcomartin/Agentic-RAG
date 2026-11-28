@@ -1,10 +1,38 @@
-.DS_Store
+# Secrets — never commit real keys. Copy .env.example to .env instead.
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies
 /node_modules/
 
-# React Router
+# React Router / Vite build output
 /.react-router/
 /build/
+/dist/
+*.tsbuildinfo
+.vite/
+
+# Logs and caches
+*.log
+npm-debug.log*
+.npm/
+.eslintcache
+coverage/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Local Claude Code settings
+.claude/settings.local.json
+.claude/launch.json
 
 # Design export
 *.zip

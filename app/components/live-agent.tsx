@@ -1,0 +1,294 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { AgentTurn, UserMessage } from "./transcripts";
+import type { Tone } from "~/data/library";
+import { baseName } from "~/data/library";
+
+/* Mirrors AgentStreamEvent in app/.server/agent.ts (kept separate so no server code reaches the client). */
+type StreamEvent =
+  | { type: "session"; id: string }
+  | { type: "status"; text: string }
+  | { type: "step"; id: string; tool: string; target: string; state: "running" | "done" | "error"; detail?: string }
+  | { type: "text_delta"; id: string; index: number; text: string }
+  | { type: "text"; id: string; text: string }
+  | { type: "file_created"; path: string }
+  | { type: "error"; message: string }
+  | { type: "done" };
+
+/** One agent message: streamed as a preview, then replaced by the final text. */
+type Segment = { id: string; parts: string[]; final: boolean };
+
+type Step = { id: string; tool: string; target: string; state: "running" | "done" | "error"; detail?: string };
+
+export type LiveTurn = {
+  id: number;
+  message: string;
+  files: string[];
+  status: string;
+  steps: Step[];
+  segments: Segment[];
+  created: string[];
+  error?: string;
+  done: boolean;
+};
+
+/**
+ * Sends messages to /api/agent and folds the streamed events into turns.
+ * One Managed Agents session per conversation; its id is kept here.
+ */
+export function useAgentChat({ title, onFileCreated }: { title: string; onFileCreated?: () => void }) {
+  const [turns, setTurns] = useState<LiveTurn[]>([]);
+  const [running, setRunning] = useState(false);
+  const sessionId = useRef<string | undefined>(undefined);
+  const abortRef = useRef<AbortController | null>(null);
+  const onFileCreatedRef = useRef(onFileCreated);
+  onFileCreatedRef.current = onFileCreated;
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const update = (id: number, fn: (t: LiveTurn) => LiveTurn) =>
+    setTurns((prev) => prev.map((t) => (t.id === id ? fn(t) : t)));
+
+  const send = useCallback(
+    async (message: string, context: string[]) => {
+      const id = Date.now();
+      setTurns((prev) => [
+        ...prev,
+        { id, message, files: context, status: "Thinking", steps: [], segments: [], created: [], done: false },
+      ]);
+      setRunning(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      const apply = (ev: StreamEvent) => {
+        switch (ev.type) {
+          case "session":
+            sessionId.current = ev.id;
+            break;
+          case "status":
+            update(id, (t) => ({ ...t, status: ev.text }));
+            break;
+          case "step":
+            update(id, (t) => {
+              const exists = t.steps.some((s) => s.id === ev.id);
+              const step: Step = { id: ev.id, tool: ev.tool, target: ev.target, state: ev.state, detail: ev.detail };
+              return { ...t, steps: exists ? t.steps.map((s) => (s.id === ev.id ? step : s)) : [...t.steps, step] };
+            });
+            break;
+          case "text_delta":
+            update(id, (t) => {
+              const seg = t.segments.find((s) => s.id === ev.id);
+              if (seg?.final) return t;
+              const parts = [...(seg?.parts ?? [])];
+              parts[ev.index] = (parts[ev.index] ?? "") + ev.text;
+              const next: Segment = { id: ev.id, parts, final: false };
+              return { ...t, segments: seg ? t.segments.map((s) => (s.id === ev.id ? next : s)) : [...t.segments, next] };
+            });
+            break;
+          case "text":
+            update(id, (t) => {
+              const next: Segment = { id: ev.id, parts: [ev.text], final: true };
+              const exists = t.segments.some((s) => s.id === ev.id);
+              return { ...t, segments: exists ? t.segments.map((s) => (s.id === ev.id ? next : s)) : [...t.segments, next] };
+            });
+            break;
+          case "file_created":
+            update(id, (t) => ({ ...t, created: [...t.created, ev.path] }));
+            onFileCreatedRef.current?.();
+            break;
+          case "error":
+            update(id, (t) => ({ ...t, error: ev.message }));
+            break;
+          case "done":
+            update(id, (t) => ({ ...t, done: true }));
+            break;
+        }
+      };
+
+      try {
+        const res = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, context, sessionId: sessionId.current, title }),
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          let nl: number;
+          while ((nl = buffer.indexOf("\n")) >= 0) {
+            const line = buffer.slice(0, nl).trim();
+            buffer = buffer.slice(nl + 1);
+            if (line) apply(JSON.parse(line) as StreamEvent);
+          }
+        }
+      } catch (e) {
+        if (!controller.signal.aborted) {
+          update(id, (t) => ({ ...t, error: t.error ?? "Couldn't reach the agent. Check that the server is running." }));
+        } else {
+          update(id, (t) => ({ ...t, status: "Stopped" }));
+        }
+      } finally {
+        update(id, (t) => ({ ...t, done: true }));
+        setRunning(false);
+        abortRef.current = null;
+      }
+    },
+    [title],
+  );
+
+  const stop = useCallback(() => abortRef.current?.abort(), []);
+
+  /** Files the agent is reading right now (for the navigator highlight). */
+  const last = turns.at(-1);
+  const readingFiles =
+    running && last ? last.steps.filter((s) => s.state === "running" && s.tool === "Read").map((s) => s.target) : [];
+
+  return { turns, running, send, stop, readingFiles };
+}
+
+/**
+ * Reveals `target` a few characters per frame so text that arrives in one big
+ * chunk still reads as typing. Speeds up with the backlog, so it never lags far
+ * behind; shows everything at once for reduced-motion users.
+ */
+function useSmoothText(target: string) {
+  const [shown, setShown] = useState(0);
+  const targetRef = useRef(target);
+  targetRef.current = target;
+
+  useEffect(() => {
+    if (shown >= target.length) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(target.length);
+      return;
+    }
+    let last = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      // Time-based so a throttled (background) tab doesn't fall behind.
+      const frames = Math.max(1, (now - last) / 16.7);
+      last = now;
+      setShown((n) => {
+        const backlog = targetRef.current.length - n;
+        if (backlog <= 0) return n;
+        if (document.hidden) return targetRef.current.length;
+        // ~3 chars/frame minimum; large backlogs drain in well under a second.
+        return n + Math.ceil(Math.max(3, backlog / 12) * frames);
+      });
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+    // Restart only when there is new text to reveal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, shown >= target.length]);
+
+  return target.slice(0, Math.min(shown, target.length));
+}
+
+const TOOL_ICON: Record<string, string> = {
+  "Opened folder": "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  Read: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5",
+  "Searched for": "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-4-4",
+  Checked: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8h.01M11 12h1v4h1",
+  Created: "M12 5v14M5 12h14",
+};
+const TOOL_TONE: Record<string, Tone> = {
+  "Opened folder": "gray",
+  Read: "blue",
+  "Searched for": "gray",
+  Checked: "gray",
+  Created: "orange",
+};
+
+export function LiveAgentTurn({ turn, toneFor }: { turn: LiveTurn; toneFor: (key: string) => Tone }) {
+  const active = !turn.done;
+  const answer = turn.segments
+    .map((s) => s.parts.filter(Boolean).join("\n\n"))
+    .filter(Boolean)
+    .join("\n\n");
+  const visible = useSmoothText(answer);
+  const streaming = (active && turn.segments.some((s) => !s.final)) || visible.length < answer.length;
+  return (
+    <>
+      <UserMessage files={turn.files.map((key) => ({ name: baseName(key), tone: toneFor(key) }))}>{turn.message}</UserMessage>
+      <AgentTurn scanning={active} live>
+        {(active || turn.steps.length === 0) && !answer && (
+          <div className="status-line">
+            <span className={active ? "status shimmer" : "status"}>{active ? turn.status : turn.status === "Stopped" ? "Stopped" : ""}</span>
+            {active && (
+              <span aria-hidden="true" className="dots">
+                <span className="dot" />
+                <span className="dot" />
+                <span className="dot" />
+              </span>
+            )}
+          </div>
+        )}
+        {turn.steps.length > 0 && (
+          <details open={active} className="steps card">
+            <summary>
+              {active ? "Working in your files" : `Worked through ${turn.steps.length} step${turn.steps.length === 1 ? "" : "s"} in your files`}
+            </summary>
+            <ol className="step-list">
+              {turn.steps.map((s) => (
+                <li key={s.id} className="rise">
+                  <span aria-hidden="true" className={`tile tile-xs tone-${TOOL_TONE[s.tool] ?? "gray"}`}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d={TOOL_ICON[s.tool] ?? TOOL_ICON.Checked} />
+                    </svg>
+                  </span>
+                  <span className={s.state === "running" ? "step-active" : "muted"} title={s.detail}>
+                    {s.tool} <span className="mono small">{s.target}</span>
+                    {s.state === "error" && s.detail ? <span className="step-error"> — {s.detail}</span> : null}
+                  </span>
+                  {s.state === "running" ? (
+                    <svg className="spin step-state" role="img" aria-label="In progress" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-strong)" strokeWidth="2.6" strokeLinecap="round">
+                      <path d="M12 3a9 9 0 1 1-9 9" />
+                    </svg>
+                  ) : s.state === "error" ? (
+                    <svg className="step-state" role="img" aria-label="Failed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--orange-fg)" strokeWidth="2.6" strokeLinecap="round">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  ) : (
+                    <svg className="step-state" role="img" aria-label="Done" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5 12l5 5 9-10" />
+                    </svg>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
+        {visible && (
+          <div className={streaming ? "prose markdown streaming" : "prose markdown rise"} aria-busy={streaming}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{visible}</ReactMarkdown>
+          </div>
+        )}
+        {turn.created.map((p) => (
+          <div key={p} className="file-result card">
+            <span aria-hidden="true" className="tile tile-lg tone-blue">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4" />
+              </svg>
+            </span>
+            <span className="file-result-text">
+              <span className="mono">{baseName(p)}</span>
+              <span className="small muted">{p.split("/").slice(0, -1).join(" / ") || "My files"}</span>
+            </span>
+            <span className="pill pill-green">Saved</span>
+          </div>
+        ))}
+        {turn.error && (
+          <p role="alert" className="agent-error">
+            {turn.error}
+          </p>
+        )}
+      </AgentTurn>
+    </>
+  );
+}

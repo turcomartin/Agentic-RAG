@@ -138,6 +138,13 @@ export default function FileView({ loaderData }: Route.ComponentProps) {
         <p className="small muted viewer-meta">
           {file.kind.label} · {file.size}
           {file.lines !== undefined && ` · ${file.lines} lines`} · modified {file.modified}
+          {file.extracted && " · showing the text the agent reads (extracted from the document)"}
+          {params.get("page") && (
+            <>
+              {" · "}
+              <span className="pill pill-orange pill-xs">Cited page {params.get("page")}</span>
+            </>
+          )}
           {lines && (
             <>
               {" · "}
@@ -152,7 +159,7 @@ export default function FileView({ loaderData }: Route.ComponentProps) {
           file.kind.icon === "image" && ext !== "svg" ? (
             <img src={raw} alt={file.name} className="viewer-media card" />
           ) : ext === "pdf" ? (
-            <iframe src={raw} title={file.name} className="viewer-pdf card" />
+            <iframe src={`${raw}${params.get("page") ? `#page=${params.get("page")}` : ""}`} title={file.name} className="viewer-pdf card" />
           ) : file.kind.icon === "audio" ? (
             <audio src={raw} controls className="viewer-audio" />
           ) : file.kind.icon === "video" ? (

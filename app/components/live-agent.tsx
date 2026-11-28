@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Link } from "react-router";
+import { AgentChart } from "./chart";
 import { AgentTurn, UserMessage } from "./transcripts";
+import { parseChart, type ChartSpec } from "~/data/chart";
 import type { Tone } from "~/data/library";
 import { baseName } from "~/data/library";
 
@@ -14,6 +16,7 @@ type StreamEvent =
   | { type: "text_delta"; id: string; index: number; text: string }
   | { type: "text"; id: string; text: string }
   | { type: "file_created"; path: string }
+  | { type: "chart"; id: string; spec: ChartSpec }
   | { type: "error"; message: string }
   | { type: "done" };
 
@@ -29,6 +32,9 @@ export type LiveTurn = {
   status: string;
   steps: Step[];
   segments: Segment[];
+  charts: { id: string; spec: ChartSpec }[];
+  /** Text segments and charts in the order they arrived: "t:<id>" or "c:<id>". */
+  order: string[];
   created: string[];
   error?: string;
   done: boolean;
@@ -43,25 +49,45 @@ export type SavedTurn = {
   files: string[];
   steps: Step[];
   answer: string;
+  /** Text and charts in order. Older saved chats only have `answer`. */
+  blocks?: SavedBlock[];
   created: string[];
   error?: string;
   stopped?: boolean;
 };
+export type SavedBlock = { type: "text"; text: string } | { type: "chart"; spec: ChartSpec };
 
-export const turnAnswer = (t: LiveTurn) =>
-  t.segments
-    .map((s) => s.parts.filter(Boolean).join("\n\n"))
-    .filter(Boolean)
-    .join("\n\n");
+const segText = (s: Segment) => s.parts.filter(Boolean).join("\n\n");
+
+export const turnAnswer = (t: LiveTurn) => t.segments.map(segText).filter(Boolean).join("\n\n");
 
 export function fromSaved(t: SavedTurn): LiveTurn {
+  const segments: Segment[] = [];
+  const charts: LiveTurn["charts"] = [];
+  const order: string[] = [];
+  const blocks: SavedBlock[] = t.blocks ?? (t.answer ? [{ type: "text", text: t.answer }] : []);
+  blocks.forEach((b, i) => {
+    const id = `saved-${t.id}-${i}`;
+    if (b.type === "text") {
+      segments.push({ id, parts: [b.text], final: true });
+      order.push(`t:${id}`);
+    } else {
+      const parsed = parseChart(b.spec);
+      if ("spec" in parsed) {
+        charts.push({ id, spec: parsed.spec });
+        order.push(`c:${id}`);
+      }
+    }
+  });
   return {
     id: t.id,
     message: t.message,
     files: t.files,
     status: t.stopped ? "Stopped" : "",
     steps: t.steps,
-    segments: t.answer ? [{ id: `saved-${t.id}`, parts: [t.answer], final: true }] : [],
+    segments,
+    charts,
+    order,
     created: t.created,
     error: t.error,
     done: true,
@@ -76,6 +102,16 @@ function toSaved(t: LiveTurn): SavedTurn {
     files: t.files,
     steps: t.steps.map((s) => (s.state === "running" ? { ...s, state: "error", detail: "Stopped" } : s)),
     answer: turnAnswer(t),
+    blocks: t.order.flatMap((key): SavedBlock[] => {
+      const id = key.slice(2);
+      if (key.startsWith("c:")) {
+        const c = t.charts.find((x) => x.id === id);
+        return c ? [{ type: "chart", spec: c.spec }] : [];
+      }
+      const seg = t.segments.find((x) => x.id === id);
+      const text = seg ? segText(seg) : "";
+      return text ? [{ type: "text", text }] : [];
+    }),
     created: t.created,
     error: t.error,
     stopped: t.status === "Stopped" || undefined,
@@ -92,6 +128,8 @@ export function useAgentChat({
   title,
   initialTurns = [],
   initialSessionId,
+  initialSessionModel,
+  model,
   onFileCreated,
   onSaved,
 }: {
@@ -99,6 +137,10 @@ export function useAgentChat({
   title: string;
   initialTurns?: SavedTurn[];
   initialSessionId?: string;
+  /** The model the saved session runs on. */
+  initialSessionModel?: string;
+  /** The model picked in the UI for the next message. */
+  model: string;
   onFileCreated?: () => void;
   onSaved?: () => void;
 }) {
@@ -106,6 +148,8 @@ export function useAgentChat({
   const turnsRef = useRef(turns);
   const [running, setRunning] = useState(false);
   const sessionId = useRef<string | undefined>(initialSessionId);
+  // A session's model is fixed. Changing model starts a new session that gets the earlier turns as text.
+  const sessionModel = useRef<string | undefined>(initialSessionId ? initialSessionModel : undefined);
   const abortRef = useRef<AbortController | null>(null);
   const cbRef = useRef({ onFileCreated, onSaved });
   cbRef.current = { onFileCreated, onSaved };
@@ -125,7 +169,14 @@ export function useAgentChat({
       const res = await fetch(`/api/chats/${chatId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: chatTitle, sessionId: sessionId.current, context, turns: all.map(toSaved) }),
+        body: JSON.stringify({
+          title: chatTitle,
+          sessionId: sessionId.current,
+          sessionModel: sessionModel.current,
+          model,
+          context,
+          turns: all.map(toSaved),
+        }),
       });
       if (res.ok) cbRef.current.onSaved?.();
     } catch {
@@ -138,8 +189,13 @@ export function useAgentChat({
       const id = Date.now();
       turnsRef.current = [
         ...turnsRef.current,
-        { id, message, files: context, status: "Thinking", steps: [], segments: [], created: [], done: false },
+        { id, message, files: context, status: "Thinking", steps: [], segments: [], charts: [], order: [], created: [], done: false },
       ];
+      let prior: { message: string; answer: string }[] = [];
+      if (sessionId.current && sessionModel.current !== model) {
+        prior = turnsRef.current.slice(0, -1).map((t) => ({ message: t.message, answer: turnAnswer(t) }));
+        sessionId.current = undefined;
+      }
       setTurnsState(turnsRef.current);
       setRunning(true);
       const controller = new AbortController();
@@ -149,6 +205,14 @@ export function useAgentChat({
         switch (ev.type) {
           case "session":
             sessionId.current = ev.id;
+            sessionModel.current = model;
+            break;
+          case "chart":
+            update(id, (t) =>
+              t.charts.some((c) => c.id === ev.id)
+                ? t
+                : { ...t, charts: [...t.charts, { id: ev.id, spec: ev.spec }], order: [...t.order, `c:${ev.id}`] },
+            );
             break;
           case "status":
             update(id, (t) => ({ ...t, status: ev.text }));
@@ -167,14 +231,18 @@ export function useAgentChat({
               const parts = [...(seg?.parts ?? [])];
               parts[ev.index] = (parts[ev.index] ?? "") + ev.text;
               const next: Segment = { id: ev.id, parts, final: false };
-              return { ...t, segments: seg ? t.segments.map((s) => (s.id === ev.id ? next : s)) : [...t.segments, next] };
+              return seg
+                ? { ...t, segments: t.segments.map((s) => (s.id === ev.id ? next : s)) }
+                : { ...t, segments: [...t.segments, next], order: [...t.order, `t:${ev.id}`] };
             });
             break;
           case "text":
             update(id, (t) => {
               const next: Segment = { id: ev.id, parts: [ev.text], final: true };
               const exists = t.segments.some((s) => s.id === ev.id);
-              return { ...t, segments: exists ? t.segments.map((s) => (s.id === ev.id ? next : s)) : [...t.segments, next] };
+              return exists
+                ? { ...t, segments: t.segments.map((s) => (s.id === ev.id ? next : s)) }
+                : { ...t, segments: [...t.segments, next], order: [...t.order, `t:${ev.id}`] };
             });
             break;
           case "file_created":
@@ -194,7 +262,7 @@ export function useAgentChat({
         const res = await fetch("/api/agent", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, context, sessionId: sessionId.current, title }),
+          body: JSON.stringify({ message, context, sessionId: sessionId.current, title, model, prior }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
@@ -225,7 +293,7 @@ export function useAgentChat({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [title, chatId],
+    [title, chatId, model],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
@@ -282,6 +350,7 @@ const TOOL_ICON: Record<string, string> = {
   "Searched for": "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-4-4",
   Checked: "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8h.01M11 12h1v4h1",
   Created: "M12 5v14M5 12h14",
+  Charted: "M4 20V10M10 20V4M16 20v-8M22 20H2",
 };
 const TOOL_TONE: Record<string, Tone> = {
   "Opened folder": "gray",
@@ -289,6 +358,7 @@ const TOOL_TONE: Record<string, Tone> = {
   "Searched for": "gray",
   Checked: "gray",
   Created: "orange",
+  Charted: "blue",
 };
 
 export const viewHref = (path: string, lines?: string) =>
@@ -299,13 +369,16 @@ export const viewHref = (path: string, lines?: string) =>
  * file at the cited lines. Only paths that exist in the library are linked.
  */
 export function linkCitations(text: string, isFile: (key: string) => boolean) {
-  return text.replace(/\[([^\[\]\n]+?)(?::(\d+)(?:[-–](\d+))?)?\](?!\()/g, (all, rawPath: string, a?: string, b?: string) => {
-    const key = rawPath.trim().replace(/^`|`$/g, "").replace(/^\/+/, "");
-    if (!isFile(key)) return all;
-    const lines = a ? (b ? `${a}-${b}` : a) : undefined;
-    const label = `${baseName(key)}${lines ? `:${lines}` : ""}`;
-    return `[${label}](${viewHref(key, lines)})`;
-  });
+  return text.replace(
+    /\[([^\[\]\n#]+?)(?::(\d+)(?:[-–](\d+))?|#page=(\d+))?\](?!\()/g,
+    (all, rawPath: string, a?: string, b?: string, page?: string) => {
+      const key = rawPath.trim().replace(/^`|`$/g, "").replace(/^\/+/, "");
+      if (!isFile(key)) return all;
+      const lines = a ? (b ? `${a}-${b}` : a) : undefined;
+      const label = `${baseName(key)}${lines ? `:${lines}` : page ? ` p.${page}` : ""}`;
+      return `[${label}](${viewHref(key, lines)}${page ? `&page=${page}` : ""})`;
+    },
+  );
 }
 
 /** Markdown with in-app links rendered as citation chips. */
@@ -336,6 +409,30 @@ export function AgentMarkdown({ text, toneFor }: { text: string; toneFor: (key: 
   );
 }
 
+/** One agent message, revealed smoothly while it streams. */
+function TextBlock({
+  text,
+  live,
+  instant,
+  isFile,
+  toneFor,
+}: {
+  text: string;
+  live: boolean;
+  instant?: boolean;
+  isFile: (key: string) => boolean;
+  toneFor: (key: string) => Tone;
+}) {
+  const visible = useSmoothText(text, instant);
+  const streaming = live || visible.length < text.length;
+  if (!visible) return null;
+  return (
+    <div className={streaming ? "prose markdown streaming" : "prose markdown rise"} aria-busy={streaming}>
+      <AgentMarkdown text={streaming ? visible : linkCitations(visible, isFile)} toneFor={toneFor} />
+    </div>
+  );
+}
+
 export function LiveAgentTurn({
   turn,
   toneFor,
@@ -347,13 +444,12 @@ export function LiveAgentTurn({
 }) {
   const active = !turn.done;
   const answer = turnAnswer(turn);
-  const visible = useSmoothText(answer, turn.restored);
-  const streaming = (active && turn.segments.some((s) => !s.final)) || visible.length < answer.length;
+  const hasContent = Boolean(answer) || turn.charts.length > 0;
   return (
     <>
       <UserMessage files={turn.files.map((key) => ({ name: baseName(key), tone: toneFor(key) }))}>{turn.message}</UserMessage>
       <AgentTurn scanning={active} live>
-        {(active || turn.steps.length === 0) && !answer && (
+        {(active || turn.steps.length === 0) && !hasContent && (
           <div className="status-line">
             <span className={active ? "status shimmer" : "status"}>{active ? turn.status : turn.status === "Stopped" ? "Stopped" : ""}</span>
             {active && (
@@ -407,11 +503,17 @@ export function LiveAgentTurn({
             </ol>
           </details>
         )}
-        {visible && (
-          <div className={streaming ? "prose markdown streaming" : "prose markdown rise"} aria-busy={streaming}>
-            <AgentMarkdown text={streaming ? visible : linkCitations(visible, isFile)} toneFor={toneFor} />
-          </div>
-        )}
+        {turn.order.map((key) => {
+          const id = key.slice(2);
+          if (key.startsWith("c:")) {
+            const c = turn.charts.find((x) => x.id === id);
+            return c ? <AgentChart key={key} spec={c.spec} /> : null;
+          }
+          const seg = turn.segments.find((x) => x.id === id);
+          return seg ? (
+            <TextBlock key={key} text={segText(seg)} live={active && !seg.final} instant={turn.restored} isFile={isFile} toneFor={toneFor} />
+          ) : null;
+        })}
         {turn.created.map((p) => (
           <Link key={p} to={viewHref(p)} className="file-result card">
             <span aria-hidden="true" className="tile tile-lg tone-blue">

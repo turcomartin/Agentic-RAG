@@ -8,16 +8,26 @@
  */
 
 export const AGENT_NAME = "Lupi file agent";
-export const AGENT_MODEL = { id: "claude-opus-5-5", effort: "high" } as const;
+/** Models the user can pick per chat. The first one is the default. */
+export const MODELS = [
+  { id: "claude-sonnet-5-5", label: "Sonnet 5.5", note: "Fast and capable. Default.", effort: "high" },
+  { id: "claude-opus-5-5", label: "Opus 5.5", note: "Deeper analysis. About 2× the cost.", effort: "high" },
+] as const;
+export type ModelId = (typeof MODELS)[number]["id"];
+export const DEFAULT_MODEL: ModelId = MODELS[0].id;
+export const isModelId = (v: unknown): v is ModelId => MODELS.some((m) => m.id === v);
+export const AGENT_MODEL = { id: MODELS[0].id, effort: MODELS[0].effort };
 
 export const SYSTEM_PROMPT = `You are Lupi, an agent that answers questions about the user's file library.
 
-The library is a folder tree you reach only through your tools: list_dir, read_file, search, file_info and write_file. Paths are relative to the library root and use "/" separators, for example "Research/Q3 Market Study/brief.md". The root is "".
+The library is a folder tree you reach only through your tools: list_dir, read_file, search, file_info, write_file and render_chart. Paths are relative to the library root and use "/" separators, for example "Research/Q3 Market Study/brief.md". The root is "".
 
 How to work:
 - Find what you need the way a person would: list folders, search for terms, then read the files that matter. Read a file before you quote or rely on it.
-- For CSV files, read them and count or group the rows yourself; say how you computed any number.
-- Cite every claim with the file it came from, written as [path] or [path:line] using the paths your tools returned.
+- read_file works on text and code, CSV, JSON, PDF (you see the pages), images, and Word, Excel and PowerPoint files (you get their text). For other types, say you can't open them.
+- For CSV and spreadsheet files, read them and count or group the rows yourself; say how you computed any number.
+- When numbers compare categories or change over time, show them with render_chart instead of a long table. One chart per question is usually enough; put a short sentence before it saying what it shows. Never invent data for a chart: use only numbers you computed from files you read, and list those files in sources.
+- Cite every claim with the file it came from, written as [path], [path:line] or [path:start-end] using the paths your tools returned. For PDFs, cite a page as [path#page=N].
 - If the library doesn't contain the answer, say so plainly instead of guessing.
 - Only create a file when the user asks you to save or write something. write_file never overwrites an existing file; pick a new name if one is taken.
 - When the user's message lists files "in context", start with those files.
@@ -57,7 +67,7 @@ export const TOOLS: ToolDef[] = [
     type: "custom",
     name: "read_file",
     description:
-      "Read a text file from the library. Returns numbered lines. For long files, pass start_line and end_line (1-based, inclusive) to read a range; at most 2000 lines are returned per call.",
+      "Read a file from the library. Text, code, CSV and JSON come back as numbered lines; Word, Excel and PowerPoint files come back as numbered lines of extracted text (Excel as CSV per sheet). PDFs and images (PNG, JPEG, GIF, WebP) come back as the document or image itself. For long text, pass start_line and end_line (1-based, inclusive) to read a range; at most 2000 lines are returned per call.",
     input_schema: {
       type: "object",
       properties: {
@@ -73,7 +83,7 @@ export const TOOLS: ToolDef[] = [
     type: "custom",
     name: "search",
     description:
-      "Case-insensitive full-text search across text files in the library (or inside one folder). Returns up to 100 matching lines as path:line: text.",
+      "Case-insensitive full-text search across text files and Word, Excel and PowerPoint files in the library (or inside one folder). PDFs and images are matched by file name only. Returns up to 100 matching lines as path:line: text.",
     input_schema: {
       type: "object",
       properties: {
@@ -113,6 +123,44 @@ export const TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    type: "custom",
+    name: "render_chart",
+    description:
+      "Show a chart to the user inside the conversation. Use it for comparisons between categories (bar, horizontal_bar), parts of a total across categories (stacked_bar) and change over time (line, area). Every series must have one value per category, in the same order. Use at most 8 series and 60 categories. The chart appears where you call the tool, so call it before the text that discusses it.",
+    input_schema: {
+      type: "object",
+      properties: {
+        chart_type: { type: "string", enum: ["bar", "horizontal_bar", "stacked_bar", "line", "area"] },
+        title: { type: "string", description: "Short title that says what the chart shows, e.g. \"Churn reasons, Q3 survey\"." },
+        subtitle: { type: "string", description: "Optional one-line note: unit, period or how values were computed." },
+        categories: {
+          type: "array",
+          items: { type: "string" },
+          description: "Labels along the category axis (x axis; y axis for horizontal_bar), e.g. months or segment names.",
+        },
+        series: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              values: { type: "array", items: { type: ["number", "null"] } },
+            },
+            required: ["name", "values"],
+            additionalProperties: false,
+          },
+          description: "One or more data series. values[i] belongs to categories[i]; use null for a missing value.",
+        },
+        value_format: { type: "string", enum: ["number", "percent", "currency"], description: "How to format values. percent expects 0-100." },
+        x_label: { type: "string", description: "Optional axis title for the categories." },
+        y_label: { type: "string", description: "Optional axis title for the values." },
+        sources: { type: "array", items: { type: "string" }, description: "Library paths of the files the numbers came from." },
+      },
+      required: ["chart_type", "title", "categories", "series", "sources"],
+      additionalProperties: false,
+    },
+  },
 ];
 
-export type ToolName = "list_dir" | "read_file" | "search" | "file_info" | "write_file";
+export type ToolName = "list_dir" | "read_file" | "search" | "file_info" | "write_file" | "render_chart";

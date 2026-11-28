@@ -1,5 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { parseChart, type ChartSpec } from "~/data/chart";
+import { isModelId } from "./agent-definition";
 import { DATA_DIR } from "./files";
 
 /**
@@ -18,6 +20,7 @@ export type SavedTurn = {
   files: string[];
   steps: SavedStep[];
   answer: string;
+  blocks?: ({ type: "text"; text: string } | { type: "chart"; spec: ChartSpec })[];
   created: string[];
   error?: string;
   stopped?: boolean;
@@ -25,7 +28,11 @@ export type SavedTurn = {
 export type SavedChat = {
   id: string;
   title: string;
+  /** Model picked for the next message. */
+  model?: string;
   sessionId?: string;
+  /** Model the saved agent session runs on. */
+  sessionModel?: string;
   context: string[];
   turns: SavedTurn[];
   updatedAt: string;
@@ -74,6 +81,8 @@ export function parseChat(id: string, body: unknown): SavedChat {
     id,
     title: s(b.title, 120).trim() || "Untitled chat",
     sessionId: typeof b.sessionId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(b.sessionId) ? b.sessionId : undefined,
+    model: isModelId(b.model) ? b.model : undefined,
+    sessionModel: isModelId(b.sessionModel) ? b.sessionModel : undefined,
     context: arr(b.context),
     updatedAt: new Date().toISOString(),
     turns: turns.map((raw) => {
@@ -83,6 +92,17 @@ export function parseChat(id: string, body: unknown): SavedChat {
         message: s(t.message, 8000),
         files: arr(t.files),
         answer: s(t.answer),
+        blocks: Array.isArray(t.blocks)
+          ? t.blocks.slice(0, 100).flatMap((rb): NonNullable<SavedTurn["blocks"]> => {
+              const b = (rb ?? {}) as Record<string, unknown>;
+              if (b.type === "text") return [{ type: "text", text: s(b.text) }];
+              if (b.type === "chart") {
+                const parsed = parseChart(b.spec);
+                return "spec" in parsed ? [{ type: "chart", spec: parsed.spec }] : [];
+              }
+              return [];
+            })
+          : undefined,
         created: arr(t.created),
         error: t.error ? s(t.error, 2000) : undefined,
         stopped: t.stopped === true || undefined,

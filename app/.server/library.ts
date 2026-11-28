@@ -23,6 +23,11 @@ const TEXT_EXT = new Set([".md", ".markdown", ".txt", ".csv", ".tsv", ".json", "
 
 export class LibraryError extends Error {}
 
+// Imported lazily: documents.ts imports this module.
+async function searchableText(abs: string, name: string) {
+  return (await import("./documents")).searchableText(abs, name);
+}
+
 function isHidden(rel: string) {
   return rel.split("/").some((part) => part.startsWith("."));
 }
@@ -132,15 +137,16 @@ export async function search(input: { query: string; path?: string; regex?: bool
       const full = path.join(dir, e.name);
       if (e.isDirectory()) {
         await walk(full);
-      } else if (e.isFile() && isTextFile(e.name)) {
+      } else if (e.isFile()) {
         const fileRel = path.relative(root, full).split(path.sep).join("/");
         if (pattern.test(e.name)) {
           total++;
           if (hits.length < MAX_SEARCH_HITS) hits.push(`${fileRel}: (file name matches)`);
         }
-        const s = await fs.stat(full);
-        if (s.size > MAX_READ_BYTES) continue;
-        const lines = (await fs.readFile(full, "utf8")).split(/\r?\n/);
+        // Text files and the extracted text of Word/Excel/PowerPoint files.
+        const text = await searchableText(full, e.name);
+        if (text === null) continue;
+        const lines = text.split(/\r?\n/);
         lines.forEach((line, i) => {
           if (pattern.test(line)) {
             total++;

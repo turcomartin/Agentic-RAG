@@ -29,6 +29,9 @@ The agent runs a tool-use loop with a small set of file-system tools:
 | `read_file`   | Read a file, or a line range within it      |
 | `search`      | Full-text or pattern search across files    |
 | `file_info`   | Size, type, and modified date for a path    |
+| `render_chart`| Show a bar, line or area chart inside the answer |
+
+`read_file` reads text, code, CSV and JSON; PDFs and images (sent to Claude as document and image blocks); and Word, Excel and PowerPoint files (their text is extracted on the server, because the API does not accept those formats).
 
 Write operations (create, move, delete) are available from the UI and can optionally be exposed to the agent behind a confirmation step.
 
@@ -43,6 +46,10 @@ Writing is limited to `write_file`, which only creates new `.md`, `.csv`, `.txt`
 - [x] Citations that open the referenced file at the cited lines
 - [x] Conversation history (saved on the server, reopen and continue a chat)
 - [x] `@` mentions in the composer to add files to the context
+- [x] Drag and drop files and folders between folders (and onto Trash); inline rename (double-click or F2); sort; copy; folder upload
+- [x] Read PDFs, images, Word, Excel and PowerPoint files in chat
+- [x] Model choice per chat: Sonnet 5.5 (default) or Opus 5.5
+- [x] Charts inside answers, with a table view and CSV download
 - [ ] Optional semantic search for large collections
 
 ## Status
@@ -62,7 +69,9 @@ npm run agent:setup    # creates the agent + environment, writes their IDs to .e
 npm run dev            # http://localhost:5173
 ```
 
-`.env` is git-ignored and only read on the server; the key never reaches the browser. Re-run `npm run agent:setup` after changing `app/.server/agent-definition.ts` to publish a new agent version.
+`.env` is git-ignored and only read on the server; the key never reaches the browser. Re-run `npm run agent:setup` after changing `app/.server/agent-definition.ts` to publish a new agent version. **Existing installs must re-run it once** to get the `render_chart` tool, the new `read_file` description and the Sonnet 5.5 default.
+
+Each chat runs on Sonnet 5.5 unless you pick Opus 5.5 in the chat header. A Managed Agents session keeps one model, so switching model mid-chat starts a new session that receives the earlier turns as text.
 
 Each conversation is one agent session with a spending cap (`LUPI_SESSION_BUDGET_CENTS`, default 200 = $2). Point `LUPI_LIBRARY_DIR` at another folder to chat with your own files. The agent can't read hidden files or anything outside that folder.
 

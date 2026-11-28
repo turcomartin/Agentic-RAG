@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { data, Form, Link, NavLink, useFetcher, useNavigate, useSearchParams } from "react-router";
 import type { Route } from "./+types/files";
-import { ConfirmDialog, MoveDialog, NameDialog, useUpload } from "~/components/file-dialogs";
+import { ConfirmDialog, dragSource, InlineRename, MoveDialog, NameDialog, useDropTarget, useUpload } from "~/components/file-dialogs";
 import { Icon } from "~/components/icons";
 import { LupiMark } from "~/components/logo";
 import { ThemeToggle } from "~/components/theme-toggle";
@@ -61,6 +61,18 @@ export async function loader({ request }: Route.LoaderArgs) {
     folders = [];
   }
 
+  const sortKey = (["name", "size", "modified", "kind"] as const).find((k) => k === url.searchParams.get("sort")) ?? (section === "recent" ? "modified" : "name");
+  const desc = url.searchParams.get("dir") ? url.searchParams.get("dir") === "desc" : section === "recent";
+  if (!q) {
+    const cmp = {
+      name: (a: SearchHit, b: SearchHit) => a.name.localeCompare(b.name, undefined, { numeric: true }),
+      size: (a: SearchHit, b: SearchHit) => a.bytes - b.bytes,
+      modified: (a: SearchHit, b: SearchHit) => a.mtimeMs - b.mtimeMs,
+      kind: (a: SearchHit, b: SearchHit) => a.kind.label.localeCompare(b.kind.label) || a.name.localeCompare(b.name),
+    }[sortKey];
+    files = [...files].sort((a, b) => (desc ? -cmp(a, b) : cmp(a, b)));
+  }
+
   const wanted = url.searchParams.get("file");
   const pick = files.find((f) => f.path === wanted) ?? files[0];
   let selected = null;
@@ -77,6 +89,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     section,
     q,
     view,
+    sort: { key: sortKey, desc },
     folder: { path: folder.path, name: folder.name },
     folders,
     files,
@@ -102,7 +115,9 @@ type Dialog =
   | { kind: "empty-trash" };
 
 export default function Files({ loaderData }: Route.ComponentProps) {
-  const { section, q, view, folder, folders, files, selected, stars, collections, storage, trash } = loaderData;
+  const { section, q, view, sort, folder, folders, files, selected, stars, collections, storage, trash } = loaderData;
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const copyFetcher = useFetcher<{ ok: boolean; path?: string; error?: string }>();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -118,6 +133,37 @@ export default function Files({ loaderData }: Route.ComponentProps) {
     setNotice(`Uploaded ${paths.length} file${paths.length === 1 ? "" : "s"} to ${uploadTarget || "My files"}.`);
     if (paths[0] && section === "files") navigate(withParams({ file: paths[0] }), { replace: true, preventScrollReset: true });
   });
+
+  const uploadInto = (files: FileList, dest: string) => upload.upload(files, dest);
+  const onDropDone = (r: { intent: string; path?: string }) =>
+    setNotice(
+      r.intent === "trash"
+        ? "Moved to Trash."
+        : r.intent === "move" && r.path
+          ? `Moved ${r.path.split("/").pop()} to ${r.path.split("/").slice(0, -1).join(" / ") || "My files"}.`
+          : r.intent === "upload"
+            ? "Uploaded."
+            : "Done.",
+    );
+  const dropProps = { onUploadFiles: uploadInto, onDone: onDropDone, onDropError: (msg: string) => setNotice(msg) };
+
+  // F2 renames the selected file.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key !== "F2" || !selected || t.closest("input, textarea, [contenteditable]")) return;
+      e.preventDefault();
+      setRenaming(selected.path);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selected?.path]);
+
+  useEffect(() => {
+    if (copyFetcher.state === "idle" && copyFetcher.data?.ok && copyFetcher.data.path) {
+      setNotice(`Copied as ${copyFetcher.data.path.split("/").pop()}.`);
+    }
+  }, [copyFetcher.state, copyFetcher.data]);
 
   // ⌘K / Ctrl+K focuses search.
   useEffect(() => {
@@ -196,14 +242,17 @@ export default function Files({ loaderData }: Route.ComponentProps) {
               <button type="button" role="menuitem" className="menu-item" onClick={() => (setNewOpen(false), upload.open())}>
                 <Icon name="upload" size={16} /> Upload files
               </button>
+              <button type="button" role="menuitem" className="menu-item" onClick={() => (setNewOpen(false), upload.openFolder())}>
+                <Icon name="folder" size={16} /> Upload folder
+              </button>
             </div>
           )}
         </div>
         <div className="side-links">
-          <Link to="/files" aria-current={section === "files" && !q && !folder.path ? "page" : undefined} className="side-link">
+          <DropLink to="/files" dest="" {...dropProps} aria-current={section === "files" && !q && !folder.path ? "page" : undefined} className="side-link">
             <Icon name="folder" />
             My files
-          </Link>
+          </DropLink>
           <NavLink to="/agent" className="side-link">
             <Icon name="sparkle" className="tone-orange-icon" />
             Agent
@@ -218,10 +267,10 @@ export default function Files({ loaderData }: Route.ComponentProps) {
             Starred
             {stars.length > 0 && <span className="side-link-badge small muted">{stars.length}</span>}
           </Link>
-          <Link to={sectionHref("trash")} aria-current={section === "trash" ? "page" : undefined} className="side-link">
+          <DropLink to={sectionHref("trash")} dest={null} {...dropProps} aria-current={section === "trash" ? "page" : undefined} className="side-link">
             <Icon name="trash" />
             Trash
-          </Link>
+          </DropLink>
           <Link to="/settings" className="side-link">
             <Icon name="settings" />
             Settings
@@ -230,10 +279,10 @@ export default function Files({ loaderData }: Route.ComponentProps) {
         <div className="collections">
           <span className="eyebrow">Collections</span>
           {collections.map((c, i) => (
-            <Link key={c} to={folderHref(c)} className="collection-link" aria-current={folder.path === c && section === "files" ? "page" : undefined}>
+            <DropLink key={c} to={folderHref(c)} dest={c} {...dropProps} className="collection-link" aria-current={folder.path === c && section === "files" ? "page" : undefined}>
               <span aria-hidden="true" className={`dot-swatch swatch-${TONES[i % 3]}`} />
               {c}
-            </Link>
+            </DropLink>
           ))}
         </div>
         <div className="storage">
@@ -322,14 +371,16 @@ export default function Files({ loaderData }: Route.ComponentProps) {
                   {section === "files" && !q ? (
                     <>
                       <li aria-current={crumbs.length === 0 ? "page" : undefined}>
-                        {crumbs.length === 0 ? "My files" : <Link to="/files">My files</Link>}
+                        {crumbs.length === 0 ? "My files" : <DropLink to="/files" dest="" {...dropProps}>My files</DropLink>}
                         {crumbs.length > 0 && <span aria-hidden="true">/</span>}
                       </li>
                       {crumbs.map((c, i) => {
                         const p = crumbs.slice(0, i + 1).join("/");
                         return i < crumbs.length - 1 ? (
                           <li key={p}>
-                            <Link to={folderHref(p)}>{c}</Link>
+                            <DropLink to={folderHref(p)} dest={p} {...dropProps}>
+                              {c}
+                            </DropLink>
                             <span aria-hidden="true">/</span>
                           </li>
                         ) : (
@@ -382,7 +433,7 @@ export default function Files({ loaderData }: Route.ComponentProps) {
             {folders.length > 0 && (
               <div className="subfolders">
                 {folders.map((f, i) => (
-                  <Link key={f.path} to={folderHref(f.path)} className="card subfolder">
+                  <DropLink key={f.path} to={folderHref(f.path)} dest={f.path} {...dropProps} {...dragSource(f.path)} title="Drop files here to move them into this folder" className="card subfolder">
                     <span aria-hidden="true" className={`tile tile-lg tone-${TONES[i % TONES.length]}`}>
                       <Icon name="folder" size={20} />
                     </span>
@@ -392,7 +443,7 @@ export default function Files({ loaderData }: Route.ComponentProps) {
                         {f.count} item{f.count === 1 ? "" : "s"}
                       </span>
                     </span>
-                  </Link>
+                  </DropLink>
                 ))}
               </div>
             )}
@@ -449,14 +500,42 @@ export default function Files({ loaderData }: Route.ComponentProps) {
               <div className="file-table card">
                 <div className="file-table-inner">
                   <div className="file-row file-row-head">
-                    <span>Name</span>
-                    <span>Kind</span>
-                    <span>Size</span>
-                    <span>Modified</span>
+                    {(["name", "kind", "size", "modified"] as const).map((k) =>
+                      q ? (
+                        <span key={k}>{k[0].toUpperCase() + k.slice(1)}</span>
+                      ) : (
+                        <Link
+                          key={k}
+                          to={withParams({ sort: k, dir: sort.key === k && !sort.desc ? "desc" : "asc" })}
+                          replace
+                          preventScrollReset
+                          className="sort-head"
+                          aria-sort={sort.key === k ? (sort.desc ? "descending" : "ascending") : undefined}
+                        >
+                          {k[0].toUpperCase() + k.slice(1)}
+                          {sort.key === k && <Icon name={sort.desc ? "arrowDown" : "arrowUp"} size={12} strokeWidth={2.4} />}
+                        </Link>
+                      ),
+                    )}
                     <span>{showFolderCol ? "Folder" : "Agent"}</span>
                   </div>
                   {files.map((f) => (
-                    <FileRow key={f.path} f={f} on={f.path === selected?.path} href={withParams({ file: f.path })} showFolder={showFolderCol} starred={stars.includes(f.path)} />
+                    <FileRow
+                      key={f.path}
+                      f={f}
+                      on={f.path === selected?.path}
+                      href={withParams({ file: f.path })}
+                      showFolder={showFolderCol}
+                      starred={stars.includes(f.path)}
+                      renaming={renaming === f.path}
+                      onStartRename={() => setRenaming(f.path)}
+                      onRenameClose={() => setRenaming(null)}
+                      onRenamed={(p) => {
+                        setRenaming(null);
+                        setNotice(`Renamed to ${p.split("/").pop()}.`);
+                        navigate(withParams({ file: p }), { replace: true, preventScrollReset: true });
+                      }}
+                    />
                   ))}
                 </div>
               </div>
@@ -470,6 +549,7 @@ export default function Files({ loaderData }: Route.ComponentProps) {
                     preventScrollReset
                     aria-current={f.path === selected?.path ? "true" : undefined}
                     className="file-card"
+                    {...dragSource(f.path)}
                   >
                     <span aria-hidden="true" className={`file-thumb tone-${f.kind.tone}`}>
                       <Icon name={f.kind.icon} size={40} strokeWidth={1.6} />
@@ -514,7 +594,7 @@ export default function Files({ loaderData }: Route.ComponentProps) {
                 <div className="pill-row">
                   <span className={`pill pill-${selected.kind.tone}`}>{selected.kind.label}</span>
                   {selected.readable ? (
-                    <span className="pill pill-green">Readable by agent</span>
+                    <span className="pill pill-green">{selected.extracted ? "Agent reads its text" : "Readable by agent"}</span>
                   ) : (
                     <span className="pill pill-gray">Agent can't read this type</span>
                   )}
@@ -557,8 +637,15 @@ export default function Files({ loaderData }: Route.ComponentProps) {
                 </button>
               </div>
               <div className="details-actions">
-                <button type="button" className="btn btn-outline btn-sm grow-sm" onClick={() => setDialog({ kind: "rename", path: selected.path })}>
+                <button type="button" className="btn btn-outline btn-sm grow-sm" title="Rename (F2)" onClick={() => setDialog({ kind: "rename", path: selected.path })}>
                   Rename
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm grow-sm"
+                  onClick={() => copyFetcher.submit({ intent: "copy", path: selected.path }, { method: "post", action: "/api/files" })}
+                >
+                  Make a copy
                 </button>
                 <button type="button" className="btn btn-outline btn-sm grow-sm" onClick={() => setDialog({ kind: "move", path: selected.path })}>
                   Move
@@ -665,18 +752,57 @@ export default function Files({ loaderData }: Route.ComponentProps) {
   );
 }
 
-function FileRow({ f, on, href, showFolder, starred }: { f: SearchHit; on: boolean; href: string; showFolder: boolean; starred: boolean }) {
+function FileRow({
+  f,
+  on,
+  href,
+  showFolder,
+  starred,
+  renaming,
+  onStartRename,
+  onRenameClose,
+  onRenamed,
+}: {
+  f: SearchHit;
+  on: boolean;
+  href: string;
+  showFolder: boolean;
+  starred: boolean;
+  renaming: boolean;
+  onStartRename: () => void;
+  onRenameClose: () => void;
+  onRenamed: (path: string) => void;
+}) {
   return (
-    <Link to={href} replace preventScrollReset aria-current={on ? "true" : undefined} className="file-row">
+    <Link
+      to={href}
+      replace
+      preventScrollReset
+      aria-current={on ? "true" : undefined}
+      className="file-row"
+      {...(renaming ? {} : dragSource(f.path))}
+      onClick={(e) => renaming && e.preventDefault()}
+    >
       <span className="file-name">
         <span aria-hidden="true" className={`tile tile-sm tone-${f.kind.tone}`}>
           <Icon name={f.kind.icon} />
         </span>
         <span className="stack-2 truncate">
-          <span className="mono truncate">
-            {f.name}
-            {starred && <Icon name="star" size={12} className="inline-star" aria-label="Starred" />}
-          </span>
+          {renaming ? (
+            <InlineRename path={f.path} onClose={onRenameClose} onDone={onRenamed} />
+          ) : (
+            <span
+              className="mono truncate"
+              title="Double-click to rename"
+              onDoubleClick={(e) => {
+                e.preventDefault();
+                onStartRename();
+              }}
+            >
+              {f.name}
+              {starred && <Icon name="star" size={12} className="inline-star" aria-label="Starred" />}
+            </span>
+          )}
           {f.snippet && (
             <span className="small muted truncate">
               line {f.line}: {f.snippet}
@@ -693,3 +819,24 @@ function FileRow({ f, on, href, showFolder, starred }: { f: SearchHit; on: boole
 }
 
 export type { FileEntry };
+
+/** A link that is also a drop target for moving items (dest "" is the root, null is Trash). */
+function DropLink({
+  dest,
+  onUploadFiles,
+  onDone,
+  onDropError,
+  className,
+  ...rest
+}: Omit<React.ComponentProps<typeof Link>, "onError"> & {
+  dest: string | null;
+  onUploadFiles: (files: FileList, dest: string) => void;
+  onDone: (r: { intent: string; path?: string }) => void;
+  onDropError: (message: string) => void;
+}) {
+  const drop = useDropTarget(dest, onUploadFiles, onDone);
+  useEffect(() => {
+    if (drop.error) onDropError(drop.error);
+  }, [drop.error]);
+  return <Link {...rest} {...drop.props} className={`${className ?? ""} drop-target`.trim()} />;
+}

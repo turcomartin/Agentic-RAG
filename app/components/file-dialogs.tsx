@@ -211,33 +211,174 @@ export function ConfirmDialog({
 export function useUpload(parent: string, onDone?: (paths: string[]) => void) {
   const { fetcher, error, busy } = useFilesFetcher((r) => onDone?.(r.paths ?? []));
   const inputRef = useRef<HTMLInputElement>(null);
+  const folderRef = useRef<HTMLInputElement>(null);
   const [lastCount, setLastCount] = useState(0);
 
-  const upload = (files: FileList | File[]) => {
+  /** `relPaths` keeps folder structure for folder uploads. */
+  const upload = (files: FileList | File[], target = parent, relPaths?: string[]) => {
     const list = Array.from(files);
     if (list.length === 0) return;
     const form = new FormData();
     form.set("intent", "upload");
-    form.set("parent", parent);
-    for (const f of list) form.append("files", f);
+    form.set("parent", target);
+    list.forEach((f, i) => {
+      form.append("files", f);
+      form.append("relpaths", relPaths?.[i] ?? (f as File & { webkitRelativePath?: string }).webkitRelativePath ?? "");
+    });
     setLastCount(list.length);
     fetcher.submit(form, { method: "post", action: "/api/files", encType: "multipart/form-data" });
   };
 
   const input = (
-    <input
-      ref={inputRef}
-      type="file"
-      multiple
-      hidden
-      data-testid="upload-input"
-      onChange={(e) => {
-        if (e.target.files) upload(e.target.files);
-        e.target.value = "";
-      }}
-    />
+    <>
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        hidden
+        data-testid="upload-input"
+        onChange={(e) => {
+          if (e.target.files) upload(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={folderRef}
+        type="file"
+        multiple
+        hidden
+        data-testid="upload-folder-input"
+        // Non-standard but supported by every current browser.
+        {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+        onChange={(e) => {
+          if (e.target.files) upload(e.target.files);
+          e.target.value = "";
+        }}
+      />
+    </>
   );
   const done = fetcher.state === "idle" && fetcher.data?.ok ? fetcher.data.paths ?? [] : [];
 
-  return { input, open: () => inputRef.current?.click(), upload, busy, error, done, lastCount };
+  return { input, open: () => inputRef.current?.click(), openFolder: () => folderRef.current?.click(), upload, busy, error, done, lastCount };
+}
+
+/* ---------- drag and drop between folders ---------- */
+
+/** Drag data type for library items moved inside the app. */
+export const DRAG_TYPE = "application/x-lupi-path";
+
+/** Props that make an element draggable as a library item. */
+export function dragSource(path: string) {
+  return {
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.setData(DRAG_TYPE, path);
+      e.dataTransfer.setData("text/plain", path);
+      e.dataTransfer.effectAllowed = "move";
+    },
+  };
+}
+
+/**
+ * Drop target for a folder: library items dropped here move into it, files
+ * dropped from the computer upload into it. `dest` null means Trash.
+ */
+export function useDropTarget(
+  dest: string | null,
+  onUploadFiles: (files: FileList, dest: string) => void,
+  onDone?: (r: Extract<FilesActionResult, { ok: true }>) => void,
+) {
+  const { fetcher, error } = useFilesFetcher(onDone);
+  const [over, setOver] = useState(false);
+  const accepts = (e: React.DragEvent) =>
+    e.dataTransfer.types.includes(DRAG_TYPE) || (dest !== null && e.dataTransfer.types.includes("Files"));
+  const props = {
+    "data-drop-over": over ? "true" : undefined,
+    onDragOver: (e: React.DragEvent) => {
+      if (!accepts(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = e.dataTransfer.types.includes(DRAG_TYPE) ? "move" : "copy";
+      setOver(true);
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: React.DragEvent) => {
+      setOver(false);
+      if (!accepts(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const src = e.dataTransfer.getData(DRAG_TYPE);
+      if (src) {
+        if (dest !== null && (src === dest || dest.startsWith(`${src}/`) || src.split("/").slice(0, -1).join("/") === dest)) return;
+        const form = new FormData();
+        if (dest === null) {
+          form.set("intent", "trash");
+          form.set("path", src);
+        } else {
+          form.set("intent", "move");
+          form.set("path", src);
+          form.set("dest", dest);
+        }
+        fetcher.submit(form, { method: "post", action: "/api/files" });
+      } else if (dest !== null && e.dataTransfer.files.length) {
+        onUploadFiles(e.dataTransfer.files, dest);
+      }
+    },
+  };
+  return { props, error, busy: fetcher.state !== "idle" };
+}
+
+/** Inline rename field: Enter saves, Escape or blur without change cancels. */
+export function InlineRename({ path, onClose, onDone }: { path: string; onClose: () => void; onDone: (next: string) => void }) {
+  const fetcher = useFetcher<FilesActionResult>();
+  const name = path.split("/").pop() ?? path;
+  const ref = useRef<HTMLInputElement>(null);
+  const submitted = useRef(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    const dot = name.lastIndexOf(".");
+    el.setSelectionRange(0, dot > 0 ? dot : name.length);
+  }, [name]);
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !fetcher.data) return;
+    if (fetcher.data.ok && fetcher.data.path) onDone(fetcher.data.path);
+    else submitted.current = false;
+  }, [fetcher.state, fetcher.data]);
+  const save = () => {
+    const next = ref.current?.value.trim() ?? "";
+    if (!next || next === name) return onClose();
+    if (submitted.current) return;
+    submitted.current = true;
+    fetcher.submit({ intent: "rename", path, name: next }, { method: "post", action: "/api/files" });
+  };
+  const error = fetcher.state === "idle" && fetcher.data && !fetcher.data.ok ? fetcher.data.error : undefined;
+  return (
+    <span className="inline-rename" onClick={(e) => e.preventDefault()}>
+      <input
+        ref={ref}
+        defaultValue={name}
+        aria-label={`Rename ${name}`}
+        aria-invalid={Boolean(error)}
+        className="input mono inline-rename-input"
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            save();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            onClose();
+          }
+        }}
+        onBlur={() => !error && save()}
+      />
+      {error && (
+        <span role="alert" className="small inline-rename-error">
+          {error}
+        </span>
+      )}
+    </span>
+  );
 }

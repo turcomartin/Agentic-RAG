@@ -1,6 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { ToolName } from "./agent-definition";
-import { fileInfo, LibraryError, listDir, readFile, search, writeFile } from "./library";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { DEFAULT_MODEL, MODELS, type ModelId, type ToolName } from "./agent-definition";
+import { docKind, IMAGE_TYPES, readForAgent, type ResultBlock } from "./documents";
+import { fileInfo, LibraryError, listDir, resolveExisting, search, writeFile } from "./library";
+import { parseChart, type ChartSpec } from "~/data/chart";
 
 /**
  * Drives one user turn of a Claude Managed Agents session.
@@ -20,6 +24,8 @@ export type AgentStreamEvent =
   /** The complete message; replaces any preview with the same id. */
   | { type: "text"; id: string; text: string }
   | { type: "file_created"; path: string }
+  /** A chart the agent drew with render_chart, shown inline in the answer. */
+  | { type: "chart"; id: string; spec: ChartSpec }
   | { type: "error"; message: string }
   | { type: "done" };
 
@@ -49,40 +55,49 @@ type ToolInput = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : undefined);
 
-/** Validate the agent's tool input and run the tool. Returns [text, isError]. */
-async function runTool(name: string, input: ToolInput): Promise<[string, boolean]> {
+type ToolOutcome = { content: ResultBlock[]; isError: boolean; chart?: ChartSpec };
+const ok = (text: string): ToolOutcome => ({ content: [{ type: "text", text }], isError: false });
+const fail = (text: string): ToolOutcome => ({ content: [{ type: "text", text }], isError: true });
+
+/** Validate the agent's tool input and run the tool. */
+async function runTool(name: string, input: ToolInput): Promise<ToolOutcome> {
   try {
     switch (name as ToolName) {
       case "list_dir":
-        return [await listDir({ path: str(input.path) ?? "" }), false];
+        return ok(await listDir({ path: str(input.path) ?? "" }));
       case "read_file": {
         const path = str(input.path);
-        if (!path) return ["read_file needs a path.", true];
-        return [await readFile({ path, start_line: int(input.start_line), end_line: int(input.end_line) }), false];
+        if (!path) return fail("read_file needs a path.");
+        return { content: await readForAgent({ path, start_line: int(input.start_line), end_line: int(input.end_line) }), isError: false };
       }
       case "search": {
         const query = str(input.query);
-        if (!query) return ["search needs a query.", true];
-        return [await search({ query, path: str(input.path), regex: input.regex === true }), false];
+        if (!query) return fail("search needs a query.");
+        return ok(await search({ query, path: str(input.path), regex: input.regex === true }));
       }
       case "file_info": {
         const path = str(input.path);
-        if (path === undefined) return ["file_info needs a path.", true];
-        return [await fileInfo({ path }), false];
+        if (path === undefined) return fail("file_info needs a path.");
+        return ok(await fileInfo({ path }));
       }
       case "write_file": {
         const path = str(input.path);
         const content = str(input.content);
-        if (!path || content === undefined) return ["write_file needs a path and content.", true];
-        return [await writeFile({ path, content }), false];
+        if (!path || content === undefined) return fail("write_file needs a path and content.");
+        return ok(await writeFile({ path, content }));
+      }
+      case "render_chart": {
+        const parsed = parseChart(input);
+        if ("error" in parsed) return fail(`Chart not shown: ${parsed.error}`);
+        return { ...ok("The chart is now shown to the user. Do not repeat all of its numbers in text; point out what matters."), chart: parsed.spec };
       }
       default:
-        return [`Unknown tool: ${name}`, true];
+        return fail(`Unknown tool: ${name}`);
     }
   } catch (e) {
-    if (e instanceof LibraryError) return [e.message, true];
+    if (e instanceof LibraryError) return fail(e.message);
     console.error(`[agent] tool ${name} failed`, e);
-    return [`The ${name} tool failed unexpectedly.`, true];
+    return fail(`The ${name} tool failed unexpectedly.`);
   }
 }
 
@@ -99,21 +114,68 @@ function describeStep(name: string, input: ToolInput) {
       return { label: "Checked", target: p ?? "" };
     case "write_file":
       return { label: "Created", target: p ?? "" };
+    case "render_chart":
+      return { label: "Charted", target: str(input.title) ?? "" };
     default:
       return { label: name, target: "" };
   }
 }
 
-function userMessageText(message: string, context: string[]) {
-  if (context.length === 0) return message;
-  return `${message}\n\nFiles in context:\n${context.map((p) => `- ${p}`).join("\n")}`;
+export type PriorTurn = { message: string; answer: string };
+
+/** Max size of PDFs and images attached directly to one message. */
+const MAX_ATTACH_BYTES = 20 * 1024 * 1024;
+
+/**
+ * The user message. Files in context are listed by path; PDFs and images in
+ * context are also attached, so the agent sees them without a tool call.
+ * When the model changed mid-chat, a new session starts and gets the earlier
+ * conversation as text.
+ */
+async function userMessageContent(message: string, context: string[], prior: PriorTurn[]) {
+  const blocks: ResultBlock[] = [];
+  let text = message;
+  if (prior.length) {
+    const transcript = prior
+      .map((t) => `User: ${t.message}\n\nAssistant: ${t.answer || "(no answer)"}`)
+      .join("\n\n---\n\n")
+      .slice(-60_000);
+    text = `Earlier in this conversation (with another model):\n\n${transcript}\n\n---\n\nNew message:\n${message}`;
+  }
+  if (context.length) text += `\n\nFiles in context:\n${context.map((p) => `- ${p}`).join("\n")}`;
+  blocks.push({ type: "text", text });
+
+  let budget = MAX_ATTACH_BYTES;
+  for (const p of context) {
+    const kind = docKind(p);
+    if (kind !== "pdf" && kind !== "image") continue;
+    try {
+      const { rel, abs } = await resolveExisting(p);
+      const size = (await fs.stat(abs)).size;
+      if (size > budget || (kind === "image" && size > 5 * 1024 * 1024)) continue; // the agent can still read_file it
+      budget -= size;
+      const data = (await fs.readFile(abs)).toString("base64");
+      blocks.push(
+        kind === "pdf"
+          ? { type: "document", source: { type: "base64", media_type: "application/pdf", data }, title: rel }
+          : { type: "image", source: { type: "base64", media_type: IMAGE_TYPES[path.extname(rel).toLowerCase()], data } },
+      );
+    } catch {
+      // Missing files are reported by the agent's own tools.
+    }
+  }
+  return blocks;
 }
+
+export { isModelId } from "./agent-definition";
 
 export async function runAgentTurn(opts: {
   sessionId?: string;
   message: string;
   context: string[];
   title?: string;
+  model?: ModelId;
+  prior?: PriorTurn[];
   signal: AbortSignal;
   emit: (event: AgentStreamEvent) => void;
 }) {
@@ -122,8 +184,10 @@ export async function runAgentTurn(opts: {
 
   let sessionId = opts.sessionId;
   if (!sessionId) {
+    const model = MODELS.find((m) => m.id === (opts.model ?? DEFAULT_MODEL)) ?? MODELS[0];
     const session = await api.beta.sessions.create({
-      agent: agentId,
+      // The model is fixed per session; the chat's choice overrides the agent's default.
+      agent: { type: "agent_with_overrides", id: agentId, model: { id: model.id, effort: model.effort } },
       environment_id: environmentId,
       title: opts.title?.slice(0, 120) || "Lupi chat",
       // Hard spend cap per conversation (minor units: "200" = $2.00).
@@ -149,7 +213,7 @@ export async function runAgentTurn(opts: {
 
   try {
     await api.beta.sessions.events.send(sessionId, {
-      events: [{ type: "user.message", content: [{ type: "text", text: userMessageText(opts.message, opts.context) }] }],
+      events: [{ type: "user.message", content: await userMessageContent(opts.message, opts.context, opts.sessionId ? [] : opts.prior ?? []) }],
     });
     opts.emit({ type: "status", text: "Thinking" });
 
@@ -178,18 +242,19 @@ export async function runAgentTurn(opts: {
           const { label, target } = describeStep(event.name, event.input);
           opts.emit({ type: "status", text: event.name === "read_file" ? "Reading files" : "Working in your files" });
           opts.emit({ type: "step", id: event.id, tool: label, target, state: "running" });
-          const [result, isError] = await runTool(event.name, event.input);
+          const { content, isError, chart } = await runTool(event.name, event.input);
+          if (chart) opts.emit({ type: "chart", id: event.id, spec: chart });
           await api.beta.sessions.events.send(sessionId, {
             events: [
               {
                 type: "user.custom_tool_result",
                 custom_tool_use_id: event.id,
-                content: [{ type: "text", text: result }],
+                content,
                 is_error: isError,
               },
             ],
           });
-          opts.emit({ type: "step", id: event.id, tool: label, target, state: isError ? "error" : "done", detail: isError ? result : undefined });
+          opts.emit({ type: "step", id: event.id, tool: label, target, state: isError ? "error" : "done", detail: isError ? content.map((b) => (b.type === "text" ? b.text : "")).join(" ") : undefined });
           if (!isError && event.name === "write_file" && target) opts.emit({ type: "file_created", path: target });
           opts.emit({ type: "status", text: "Thinking" });
           break;

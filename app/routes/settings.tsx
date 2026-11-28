@@ -3,7 +3,8 @@ import type { Route } from "./+types/settings";
 import { Icon } from "~/components/icons";
 import { LupiMark } from "~/components/logo";
 import { ThemeToggle } from "~/components/theme-toggle";
-import { AGENT_MODEL, AGENT_NAME, TOOLS } from "~/.server/agent-definition";
+import { AGENT_NAME, DEFAULT_MODEL, MODELS, TOOLS } from "~/.server/agent-definition";
+import { READABLE_TYPES } from "~/.server/documents";
 import { DATA_DIR, MAX_UPLOAD_BYTES } from "~/.server/files";
 import { LIBRARY_ROOT } from "~/.server/library";
 
@@ -22,7 +23,8 @@ export function loader() {
     library: LIBRARY_ROOT,
     dataDir: DATA_DIR,
     agentName: AGENT_NAME,
-    model: AGENT_MODEL.id,
+    models: MODELS.map((m) => `${m.label}${m.id === DEFAULT_MODEL ? " (default)" : ""}`).join(", "),
+    readable: READABLE_TYPES,
     tools: TOOLS.map((t) => t.name),
     maxUpload: `${MAX_UPLOAD_BYTES / 1024 / 1024} MB`,
   };
@@ -72,8 +74,10 @@ export default function Settings({ loaderData: s }: Route.ComponentProps) {
             <dd className="mono small">{s.environmentId || "—"}</dd>
             <dt>Name</dt>
             <dd>{s.agentName}</dd>
-            <dt>Model</dt>
-            <dd className="mono small">{s.model}</dd>
+            <dt>Models</dt>
+            <dd>{s.models}. Pick one per chat in the chat header.</dd>
+            <dt>Agent can read</dt>
+            <dd className="small">{s.readable}</dd>
             <dt>Tools</dt>
             <dd className="mono small">{s.tools.join(", ")}</dd>
             <dt>Spend cap per chat</dt>

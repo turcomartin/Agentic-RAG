@@ -9,6 +9,7 @@ import { LiveAgentTurn, useAgentChat, type SavedTurn } from "~/components/live-a
 import { ChurnTranscript, CompareTranscript, EmptyTranscript, useAgentSimulation } from "~/components/transcripts";
 import { getChat, type Chat } from "~/data/chats";
 import { baseName, fileKey, isFolder, toneOf, type TreeNode } from "~/data/library";
+import { DEFAULT_MODEL, MODELS } from "~/.server/agent-definition";
 import { loadChat } from "~/.server/chats";
 import { libraryTree } from "~/.server/library";
 
@@ -50,7 +51,9 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   );
   return {
     chat,
-    saved: saved ? { turns: saved.turns as SavedTurn[], sessionId: saved.sessionId } : null,
+    saved: saved ? { turns: saved.turns as SavedTurn[], sessionId: saved.sessionId, sessionModel: saved.sessionModel, model: saved.model } : null,
+    models: MODELS.map(({ id, label, note }) => ({ id, label, note })),
+    defaultModel: DEFAULT_MODEL as string,
     isDemo: Boolean(demo),
     tree,
     agentReady,
@@ -74,6 +77,8 @@ export default function AgentChat({ loaderData }: Route.ComponentProps) {
       mountKey={mountKey}
       chat={loaderData.chat}
       saved={loaderData.saved}
+      models={loaderData.models}
+      defaultModel={loaderData.defaultModel}
       isDemo={loaderData.isDemo}
       tree={loaderData.tree}
       agentReady={loaderData.agentReady}
@@ -87,13 +92,17 @@ function ChatScreen({
   mountKey,
   chat,
   saved,
+  models,
+  defaultModel,
   isDemo,
   tree,
   agentReady,
 }: {
   mountKey: string;
   chat: Chat;
-  saved: { turns: SavedTurn[]; sessionId?: string } | null;
+  saved: { turns: SavedTurn[]; sessionId?: string; sessionModel?: string; model?: string } | null;
+  models: { id: string; label: string; note: string }[];
+  defaultModel: string;
   isDemo: boolean;
   tree: TreeNode[];
   agentReady: boolean;
@@ -110,8 +119,11 @@ function ChatScreen({
   const [chatId] = useState(() =>
     chat.id === "new" ? `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` : chat.id,
   );
+  const [model, setModel] = useState(() => saved?.model ?? saved?.sessionModel ?? defaultModel);
   const agent = useAgentChat({
     chatId,
+    model,
+    initialSessionModel: saved?.sessionModel ?? defaultModel,
     title: chat.title,
     initialTurns: saved?.turns,
     initialSessionId: saved?.sessionId,
@@ -242,6 +254,7 @@ function ChatScreen({
             </span>
           </div>
           <div className="chat-header-actions">
+            <ModelPicker models={models} value={model} onChange={setModel} disabled={busy} />
             <span className="pill pill-green status-pill desktop-only">
               <span aria-hidden="true" className="dot-swatch swatch-success" />
               Can read &amp; write files
@@ -437,3 +450,72 @@ function ChatScreen({
   );
 }
 
+
+/** Model menu in the chat header. Changing it applies to the next message. */
+function ModelPicker({
+  models,
+  value,
+  onChange,
+  disabled,
+}: {
+  models: { id: string; label: string; note: string }[];
+  value: string;
+  onChange: (id: string) => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const current = models.find((m) => m.id === value) ?? models[0];
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div className="model-picker" ref={ref}>
+      <button
+        type="button"
+        className="btn btn-outline btn-sm"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Model: ${current.label}`}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Icon name="sparkle" size={14} className="tone-orange-icon" />
+        {current.label}
+        <Icon name="chevronDown" size={14} />
+      </button>
+      {open && (
+        <div role="menu" aria-label="Model" className="menu card model-menu">
+          {models.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={m.id === value}
+              className="menu-item model-item"
+              onClick={() => {
+                onChange(m.id);
+                setOpen(false);
+              }}
+            >
+              <span className="model-item-text">
+                <span className="strong">{m.label}</span>
+                <span className="small muted">{m.note}</span>
+              </span>
+              {m.id === value && <Icon name="check" size={16} strokeWidth={2.4} />}
+            </button>
+          ))}
+          <p className="small muted model-hint">Applies to your next message.</p>
+        </div>
+      )}
+    </div>
+  );
+}

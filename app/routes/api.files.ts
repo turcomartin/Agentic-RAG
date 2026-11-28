@@ -1,6 +1,7 @@
 import { data } from "react-router";
 import type { Route } from "./+types/api.files";
 import {
+  copyItem,
   createFolder,
   createTextFile,
   emptyTrash,
@@ -37,10 +38,13 @@ export async function action({ request }: Route.ActionArgs) {
       case "upload": {
         const files = form.getAll("files").filter((f): f is File => typeof f === "object" && f !== null && "arrayBuffer" in f && f.size >= 0 && f.name !== "");
         if (files.length === 0) throw new LibraryError("Choose at least one file.");
-        return { ok: true, intent, paths: await uploadFiles(field("parent"), files) } satisfies FilesActionResult;
+        const relPaths = form.getAll("relpaths").map((v) => (typeof v === "string" ? v : ""));
+        return { ok: true, intent, paths: await uploadFiles(field("parent"), files, relPaths) } satisfies FilesActionResult;
       }
       case "rename":
         return { ok: true, intent, path: await renameItem(field("path"), field("name")) } satisfies FilesActionResult;
+      case "copy":
+        return { ok: true, intent, path: await copyItem(field("path")) } satisfies FilesActionResult;
       case "move":
         return { ok: true, intent, path: await moveItem(field("path"), field("dest")) } satisfies FilesActionResult;
       case "trash":

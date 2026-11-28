@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { IconName } from "~/components/icons";
 import type { Tone } from "~/data/library";
+import { docKind, isAgentReadable, officeText, searchableText } from "./documents";
 import {
   describe,
   formatSize,
@@ -60,6 +61,12 @@ const LABELS: Record<string, string> = {
   ".mov": "Video",
   ".webm": "Video",
   ".zip": "ZIP archive",
+  ".docx": "Word document",
+  ".xlsx": "Excel workbook",
+  ".pptx": "PowerPoint deck",
+  ".doc": "Word 97 document",
+  ".xls": "Excel 97 workbook",
+  ".ppt": "PowerPoint 97 deck",
 };
 
 export function kindOf(name: string): Kind {
@@ -103,7 +110,7 @@ function fileEntry(rel: string, stat: { size: number; mtime: Date; mtimeMs: numb
     bytes: stat.size,
     modified: fmtDate(stat.mtime),
     mtimeMs: stat.mtimeMs,
-    readable: isTextFile(name),
+    readable: isAgentReadable(name),
   };
 }
 
@@ -195,8 +202,9 @@ export async function searchFiles(query: string, limit = 100): Promise<SearchHit
       hits.push(f);
       continue;
     }
-    if (!f.readable || f.bytes > 2 * 1024 * 1024) continue;
-    const lines = (await fs.readFile(path.join(root, f.path), "utf8")).split(/\r?\n/);
+    const text = await searchableText(path.join(root, f.path), f.name);
+    if (text === null) continue;
+    const lines = text.split(/\r?\n/);
     const i = lines.findIndex((l) => l.toLowerCase().includes(q));
     if (i >= 0) hits.push({ ...f, line: i + 1, snippet: lines[i].trim().slice(0, 160) });
   }
@@ -234,21 +242,35 @@ export async function fileDetails(input: string) {
   const entry = fileEntry(rel, stat);
   let preview: string | undefined;
   let lines: number | undefined;
-  if (entry.readable && stat.size <= 2 * 1024 * 1024) {
-    const all = (await fs.readFile(abs, "utf8")).split(/\r?\n/);
+  const kind = docKind(rel);
+  if ((kind === "text" && stat.size <= 2 * 1024 * 1024) || kind === "office") {
+    let raw: string;
+    try {
+      raw = kind === "text" ? await fs.readFile(abs, "utf8") : await officeText(abs);
+    } catch {
+      raw = "";
+    }
+    const all = raw.split(/\r?\n/);
     if (all.at(-1) === "") all.pop();
     lines = all.length;
     preview = all.slice(0, PREVIEW_LINES).join("\n");
   }
-  return { ...entry, lines, preview, created: fmtDate(stat.birthtime) };
+  return { ...entry, lines, preview, extracted: kind === "office", created: fmtDate(stat.birthtime) };
 }
 
 /** Full text for the viewer. */
 export async function fileText(input: string) {
   const d = await fileDetails(input);
-  if (!d.readable) return { ...d, text: undefined as string | undefined };
   const { abs } = await resolveExisting(input);
-  if (d.bytes > 2 * 1024 * 1024) return { ...d, text: undefined };
+  const kind = docKind(d.path);
+  if (kind === "office") {
+    try {
+      return { ...d, text: (await officeText(abs)) as string | undefined };
+    } catch {
+      return { ...d, text: undefined };
+    }
+  }
+  if (kind !== "text" || d.bytes > 2 * 1024 * 1024) return { ...d, text: undefined as string | undefined };
   return { ...d, text: await fs.readFile(abs, "utf8") };
 }
 
@@ -290,16 +312,53 @@ async function freeName(dir: string, name: string) {
   throw new LibraryError(`Too many copies of ${name}.`);
 }
 
-export async function uploadFiles(parent: string, files: File[]) {
+/**
+ * Upload files into a folder. `relPaths[i]`, when given, is the file's path
+ * inside an uploaded folder ("Reports/2026/q1.pdf"); its folders are created.
+ */
+export async function uploadFiles(parent: string, files: File[], relPaths: string[] = []) {
   const p = await folderAbs(parent);
   const saved: string[] = [];
-  for (const file of files) {
+  const total = files.reduce((n, f) => n + f.size, 0);
+  if (files.length > 500) throw new LibraryError("Upload at most 500 files at a time.");
+  if (total > 200 * 1024 * 1024) throw new LibraryError("Upload at most 200 MB at a time.");
+  const topFolders = new Map<string, string>(); // uploaded top folder → name used (no clobbering)
+  for (const [i, file] of files.entries()) {
     if (file.size > MAX_UPLOAD_BYTES) throw new LibraryError(`${file.name} is larger than 25 MB.`);
-    const name = await freeName(p.abs, checkName(path.basename(file.name.replace(/\\/g, "/"))));
-    await fs.writeFile(path.join(p.abs, name), Buffer.from(await file.arrayBuffer()), { flag: "wx" });
-    saved.push(p.rel ? `${p.rel}/${name}` : name);
+    const parts = (relPaths[i] || file.name).replace(/\\/g, "/").split("/").filter(Boolean);
+    const fileName = checkName(parts.pop() ?? file.name);
+    // Skip hidden files and system junk inside folders (.DS_Store, Thumbs.db).
+    if (parts.some((d) => d.startsWith(".")) || fileName === "Thumbs.db") continue;
+    let dir = p.abs;
+    let dirRel = p.rel;
+    for (const [depth, raw] of parts.entries()) {
+      let d = checkName(raw);
+      if (depth === 0) {
+        if (!topFolders.has(d)) topFolders.set(d, await freeName(p.abs, d));
+        d = topFolders.get(d)!;
+      }
+      dir = path.join(dir, d);
+      dirRel = dirRel ? `${dirRel}/${d}` : d;
+      await fs.mkdir(dir, { recursive: true });
+    }
+    const name = await freeName(dir, fileName);
+    await fs.writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()), { flag: "wx" });
+    saved.push(dirRel ? `${dirRel}/${name}` : name);
   }
   return saved;
+}
+
+/** Copy a file or folder next to itself as "name (copy).ext". */
+export async function copyItem(input: string) {
+  const src = await resolveExisting(input);
+  if (!src.rel) throw new LibraryError("The library root can't be copied.");
+  const ext = path.extname(src.abs);
+  const isDir = (await fs.stat(src.abs)).isDirectory();
+  const stem = path.basename(src.abs, isDir ? "" : ext);
+  const name = await freeName(path.dirname(src.abs), `${stem} copy${isDir ? "" : ext}`);
+  await fs.cp(src.abs, path.join(path.dirname(src.abs), name), { recursive: true, errorOnExist: true, force: false });
+  const parentRel = path.posix.dirname(src.rel);
+  return parentRel === "." ? name : `${parentRel}/${name}`;
 }
 
 export async function renameItem(input: string, rawName: string) {
@@ -318,6 +377,7 @@ export async function renameItem(input: string, rawName: string) {
 }
 
 export async function moveItem(input: string, destFolder: string) {
+  // Paths sent by drag and drop are untrusted like any other input.
   const src = await resolveExisting(input);
   if (!src.rel) throw new LibraryError("The library root can't be moved.");
   const dest = await folderAbs(destFolder);

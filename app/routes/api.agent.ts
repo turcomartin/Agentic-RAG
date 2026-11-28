@@ -1,13 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { data } from "react-router";
 import type { Route } from "./+types/api.agent";
-import { AgentConfigError, runAgentTurn, type AgentStreamEvent } from "~/.server/agent";
+import { AgentConfigError, isModelId, runAgentTurn, type AgentStreamEvent, type PriorTurn } from "~/.server/agent";
 
 /**
  * POST /api/agent — runs one agent turn and streams progress back as
  * newline-delimited JSON (one AgentStreamEvent per line).
  *
- * Body: { message: string, sessionId?: string, context?: string[], title?: string }
+ * Body: { message: string, sessionId?: string, context?: string[], title?: string,
+ *         model?: string, prior?: { message: string, answer: string }[] }
+ * `model` applies when a new session starts; `prior` is the earlier conversation,
+ * sent when the user switched model mid-chat (a new session is needed then).
  */
 export async function action({ request }: Route.ActionArgs) {
   if (request.method !== "POST") throw data("Method not allowed", { status: 405 });
@@ -27,6 +30,13 @@ export async function action({ request }: Route.ActionArgs) {
     ? b.context.filter((c): c is string => typeof c === "string" && c.length < 1024).slice(0, 50)
     : [];
   const title = typeof b.title === "string" ? b.title : undefined;
+  const model = isModelId(b.model) ? b.model : undefined;
+  const prior: PriorTurn[] = Array.isArray(b.prior)
+    ? b.prior.slice(-50).flatMap((t) => {
+        const o = (t ?? {}) as Record<string, unknown>;
+        return typeof o.message === "string" ? [{ message: o.message.slice(0, 8000), answer: typeof o.answer === "string" ? o.answer.slice(0, 20_000) : "" }] : [];
+      })
+    : [];
 
   const encoder = new TextEncoder();
   const body$ = new ReadableStream<Uint8Array>({
@@ -41,7 +51,7 @@ export async function action({ request }: Route.ActionArgs) {
         }
       };
       try {
-        await runAgentTurn({ sessionId, message, context, title, signal: request.signal, emit });
+        await runAgentTurn({ sessionId, message, context, title, model, prior, signal: request.signal, emit });
       } catch (e) {
         emit({ type: "error", message: errorMessage(e) });
         emit({ type: "done" });

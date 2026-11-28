@@ -1,0 +1,78 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Icon } from "~/components/icons";
+import { LupiMark } from "~/components/logo";
+import { ThemeToggle } from "~/components/theme-toggle";
+import { CHATS } from "~/data/chats";
+
+/** Dark nav rail shared by every agent conversation. */
+export default function AgentLayout() {
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+
+  useEffect(() => setHistoryOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!historyRef.current?.contains(e.target as Node)) setHistoryOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setHistoryOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [historyOpen]);
+
+  return (
+    <div className="app agent-app">
+      <nav aria-label="Main" className="rail">
+        <Link to="/files" className="rail-logo" aria-label="Lupi home">
+          <LupiMark size={36} inverse />
+        </Link>
+        <NavLink to="/files" aria-label="My files" className="rail-btn">
+          <Icon name="folder" size={20} />
+        </NavLink>
+        <NavLink to="/agent" aria-label="Agent" className="rail-btn">
+          <Icon name="sparkle" size={20} />
+        </NavLink>
+        <div className="rail-history" ref={historyRef}>
+          <button
+            type="button"
+            aria-label="Conversation history"
+            aria-expanded={historyOpen}
+            aria-controls="history-menu"
+            className="rail-btn"
+            onClick={() => setHistoryOpen((o) => !o)}
+          >
+            <Icon name="clock" size={20} />
+          </button>
+          {historyOpen && (
+            <div id="history-menu" className="popover" role="menu" aria-label="Conversations">
+              <span className="eyebrow">Conversations</span>
+              {CHATS.map((c) => (
+                <NavLink key={c.id} to={`/agent/${c.id}`} role="menuitem" className="popover-item">
+                  <span className="strong">{c.title}</span>
+                  <span className="small muted">{c.workspace}</span>
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="rail-bottom">
+          <ThemeToggle className="rail-btn" />
+          <a href="#settings" aria-label="Settings" className="rail-btn">
+            <Icon name="settings" size={20} />
+          </a>
+          <span aria-label="Your account" role="img" className="avatar avatar-solid">
+            MR
+          </span>
+        </div>
+      </nav>
+      <Outlet />
+    </div>
+  );
+}

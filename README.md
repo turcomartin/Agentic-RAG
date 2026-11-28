@@ -44,7 +44,40 @@ Write operations (create, move, delete) are available from the UI and can option
 
 ## Status
 
-Early stage. This repository currently contains only this README. The stack and setup instructions will be added as the project takes shape.
+The UI shell is in place: a React Router (framework mode) app that implements the **Lupi** design — a Files screen and an Agent chat screen, in light and dark themes, with a phone layout for the chat. Data is mocked in `app/data/`; there is no file-system backend or agent yet.
+
+## Getting started
+
+Requires Node 20+.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run typecheck
+npm run build && npm start
+```
+
+### Routes
+
+| Path                     | Screen                                                       |
+| ------------------------ | ------------------------------------------------------------ |
+| `/files`                 | File browser. `?file=` selects a file, `?view=grid` switches view, `?q=` searches |
+| `/agent`                 | Redirects to the latest conversation                         |
+| `/agent/churn-findings`  | Chat with visible tool steps and a live (simulated) agent run |
+| `/agent/survey-q2-vs-q3` | Chat with an inline comparison table                         |
+| `/agent/new`             | Empty conversation                                           |
+
+### Layout
+
+```
+app/
+  root.tsx            # document shell, fonts, theme bootstrap
+  routes.ts           # route config
+  routes/             # files, agent layout (nav rail), agent chat
+  components/         # icons, logo, theme toggle, file navigator, transcripts
+  data/               # mock library and conversations
+  app.css             # design tokens (light + dark) and styles
+```
 
 ## License
 

@@ -23,12 +23,17 @@ const TEXT_EXT = new Set([".md", ".markdown", ".txt", ".csv", ".tsv", ".json", "
 
 export class LibraryError extends Error {}
 
+// Imported lazily: documents.ts imports this module.
+async function searchableText(abs: string, name: string) {
+  return (await import("./documents")).searchableText(abs, name);
+}
+
 function isHidden(rel: string) {
   return rel.split("/").some((part) => part.startsWith("."));
 }
 
 /** Normalise an agent-supplied path to a library-relative POSIX path. */
-function toRel(input: string): string {
+export function toRel(input: string): string {
   const cleaned = input.trim().replace(/\\/g, "/").replace(/^\/+/, "");
   const rel = path.posix.normalize(cleaned === "" ? "." : cleaned);
   if (rel === ".." || rel.startsWith("../")) throw new LibraryError(`Path is outside the library: ${input}`);
@@ -36,7 +41,7 @@ function toRel(input: string): string {
   return rel === "." ? "" : rel;
 }
 
-async function realRoot() {
+export async function realRoot() {
   return fs.realpath(LIBRARY_ROOT);
 }
 
@@ -46,7 +51,7 @@ function inside(root: string, target: string) {
 }
 
 /** Resolve an existing library path, following symlinks, and confirm it stays inside the root. */
-async function resolveExisting(input: string) {
+export async function resolveExisting(input: string) {
   const rel = toRel(input);
   const root = await realRoot();
   let real: string;
@@ -59,17 +64,17 @@ async function resolveExisting(input: string) {
   return { rel, abs: real, root };
 }
 
-function isTextFile(name: string) {
+export function isTextFile(name: string) {
   return TEXT_EXT.has(path.extname(name).toLowerCase());
 }
 
-function formatSize(bytes: number) {
+export function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-async function visibleEntries(abs: string) {
+export async function visibleEntries(abs: string) {
   const entries = await fs.readdir(abs, { withFileTypes: true });
   return entries
     .filter((e) => !e.name.startsWith("."))
@@ -132,15 +137,16 @@ export async function search(input: { query: string; path?: string; regex?: bool
       const full = path.join(dir, e.name);
       if (e.isDirectory()) {
         await walk(full);
-      } else if (e.isFile() && isTextFile(e.name)) {
+      } else if (e.isFile()) {
         const fileRel = path.relative(root, full).split(path.sep).join("/");
         if (pattern.test(e.name)) {
           total++;
           if (hits.length < MAX_SEARCH_HITS) hits.push(`${fileRel}: (file name matches)`);
         }
-        const s = await fs.stat(full);
-        if (s.size > MAX_READ_BYTES) continue;
-        const lines = (await fs.readFile(full, "utf8")).split(/\r?\n/);
+        // Text files and the extracted text of Word/Excel/PowerPoint files.
+        const text = await searchableText(full, e.name);
+        if (text === null) continue;
+        const lines = text.split(/\r?\n/);
         lines.forEach((line, i) => {
           if (pattern.test(line)) {
             total++;
@@ -197,7 +203,7 @@ export async function writeFile(input: { path: string; content: string }) {
 
 /* ---------- navigator tree ---------- */
 
-function describe(name: string): { icon: IconName; tone: Tone } {
+export function describe(name: string): { icon: IconName; tone: Tone } {
   switch (path.extname(name).toLowerCase()) {
     case ".csv":
     case ".tsv":
@@ -212,6 +218,19 @@ function describe(name: string): { icon: IconName; tone: Tone } {
     case ".jpg":
     case ".jpeg":
     case ".svg":
+      return { icon: "image", tone: "orange" };
+    case ".pdf":
+      return { icon: "file", tone: "blue" };
+    case ".mp4":
+    case ".mov":
+    case ".webm":
+      return { icon: "video", tone: "blue" };
+    case ".zip":
+    case ".gz":
+    case ".tar":
+      return { icon: "zip", tone: "gray" };
+    case ".gif":
+    case ".webp":
       return { icon: "image", tone: "orange" };
     case ".m4a":
     case ".mp3":

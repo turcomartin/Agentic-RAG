@@ -8,6 +8,8 @@ type Props = {
   onToggleFolder: (id: string) => void;
   /** Keys (library paths) of files in the chat's context. */
   context: string[];
+  /** Files the agent already received in this chat; clicking them does nothing. */
+  locked?: string[];
   onToggleFile: (key: string) => void;
   /** Keys of files the agent is reading right now, highlighted live. */
   readingFiles?: string[];
@@ -35,7 +37,7 @@ function flatten(nodes: TreeNode[], open: Set<string>, filter: string, depth = 0
 }
 
 /** Folder tree; clicking a file adds it to (or removes it from) the chat's context. */
-export function FileNavigator({ tree, open, onToggleFolder, context, onToggleFile, readingFiles = [], idPrefix = "nav" }: Props) {
+export function FileNavigator({ tree, open, onToggleFolder, context, locked = [], onToggleFile, readingFiles = [], idPrefix = "nav" }: Props) {
   const [filter, setFilter] = useState("");
   const rows = flatten(tree, open, filter.trim().toLowerCase());
 
@@ -79,6 +81,7 @@ export function FileNavigator({ tree, open, onToggleFolder, context, onToggleFil
             );
           }
           const inCtx = context.includes(row.key);
+          const isLocked = locked.includes(row.key);
           const here = readingFiles.includes(row.key);
           const state = here ? "reading" : inCtx ? "in-context" : undefined;
           return (
@@ -90,7 +93,8 @@ export function FileNavigator({ tree, open, onToggleFolder, context, onToggleFil
                 data-state={state}
                 className="tree-row tree-file"
                 style={pad}
-                title={row.key}
+                title={isLocked ? `${row.key} — already in this chat` : row.key}
+                aria-disabled={isLocked || undefined}
                 onClick={() => onToggleFile(row.key)}
               >
                 <span aria-hidden="true" className="chev chev-hidden" />

@@ -42,11 +42,14 @@ function StepTile({ icon, tone }: { icon: IconName; tone: Tone }) {
   );
 }
 
-function Cite({ tone, href = "#", children }: { tone: Tone; href?: string; children: React.ReactNode }) {
+const Q3 = "Research/Q3 Market Study";
+const view = (path: string, lines?: string) => `/files/view?path=${encodeURIComponent(path)}${lines ? `&lines=${lines}` : ""}`;
+
+function Cite({ tone, href, children }: { tone: Tone; href: string; children: React.ReactNode }) {
   return (
-    <a href={href} className={`cite tone-${tone}`}>
+    <Link to={href} className={`cite tone-${tone}`}>
       {children}
-    </a>
+    </Link>
   );
 }
 
@@ -138,7 +141,7 @@ export function ChurnTranscript({
               <StepTile icon="folder" tone="gray" />
               <span>
                 Opened folder{" "}
-                <Link to="/files" className="mono small">
+                <Link to={`/files?path=${encodeURIComponent(Q3)}`} className="mono small">
                   Research/Q3 Market Study
                 </Link>
               </span>
@@ -170,8 +173,8 @@ export function ChurnTranscript({
           <ul>
             <li>
               <strong>Pricing</strong> is the top reason in both. The report frames it as competitor
-              discounting <Cite tone="blue">report p.12</Cite>; customers describe it as paying for
-              features they don't use <Cite tone="green">survey</Cite>.
+              discounting <Cite tone="blue" href={view(`${Q3}/q3-market-report.md`, "8")}>q3-market-report.md:8</Cite>; customers describe it as paying for
+              features they don't use <Cite tone="green" href={view(`${Q3}/survey-responses.csv`)}>survey</Cite>.
             </li>
             <li>
               <strong>Onboarding</strong> comes up often in survey comments but isn't mentioned in the
@@ -181,7 +184,7 @@ export function ChurnTranscript({
           <p>I saved a summary next to the report, with quotes linked to the rows they came from.</p>
         </div>
 
-        <Link to="/files" className="file-result card">
+        <Link to={`/files?path=${encodeURIComponent(Q3)}`} className="file-result card">
           <span aria-hidden="true" className="tile tile-lg tone-blue">
             <Icon name="file" size={20} />
           </span>
@@ -244,11 +247,11 @@ export function ChurnTranscript({
             <p>Two interviews talk about onboarding directly:</p>
             <blockquote>
               “The setup checklist didn’t match what I saw in the app.”{" "}
-              <Cite tone="orange">interview-01 · 03:12</Cite>
+              <Cite tone="orange" href={view(`${Q3}/Interviews/interview-01.md`, "10")}>interview-01 · 03:12</Cite>
             </blockquote>
             <blockquote>
               “It took our team a few weeks before anyone used it daily.”{" "}
-              <Cite tone="orange">interview-03 · 11:40</Cite>
+              <Cite tone="orange" href={view(`${Q3}/Interviews/interview-03.md`, "11")}>interview-03 · 11:40</Cite>
             </blockquote>
           </div>
         )}

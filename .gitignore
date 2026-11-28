@@ -36,3 +36,7 @@ Thumbs.db
 
 # Design export
 *.zip
+.lupi-data/
+/e2e-shots/
+/e2e-shots-2/
+/e2e-shots-3/

@@ -67,8 +67,8 @@ function Suggestions({ items, onPick }: { items: string[]; onPick?: (s: string) 
 const LIVE_STEPS: { text: string; target: string; icon: IconName; tone: Tone; file?: string }[] = [
   { text: "Searched files for", target: "“onboarding”", icon: "search", tone: "gray" },
   { text: "Opened folder", target: "Interviews", icon: "folder", tone: "gray" },
-  { text: "Reading transcript", target: "interview-01.m4a", icon: "audio", tone: "orange", file: "interview-01.m4a" },
-  { text: "Reading transcript", target: "interview-03.m4a", icon: "audio", tone: "orange", file: "interview-03.m4a" },
+  { text: "Reading transcript", target: "interview-01.md", icon: "doc", tone: "blue", file: "Research/Q3 Market Study/Interviews/interview-01.md" },
+  { text: "Reading transcript", target: "interview-03.md", icon: "doc", tone: "blue", file: "Research/Q3 Market Study/Interviews/interview-03.md" },
 ];
 const STATUS = [
   "Thinking",
@@ -96,7 +96,7 @@ export function useAgentSimulation(enabled: boolean) {
     running: step < SIM_DONE,
     readingFile: activeIdx >= 0 ? (LIVE_STEPS[activeIdx].file ?? null) : null,
     /** The agent opens the Interviews folder on its own at step 2. */
-    agentOpenedFolders: step >= 2 ? ["interviews"] : [],
+    agentOpenedFolders: step >= 2 ? ["Research/Q3 Market Study/Interviews"] : [],
     stop: () => setStep(SIM_DONE),
     replay: () => setStep(0),
   };
@@ -122,7 +122,7 @@ export function ChurnTranscript({
     <>
       <UserMessage
         files={[
-          { name: "q3-market-report.pdf", tone: "blue" },
+          { name: "q3-market-report.md", tone: "blue" },
           { name: "survey-responses.csv", tone: "green" },
         ]}
       >
@@ -146,7 +146,7 @@ export function ChurnTranscript({
             <li>
               <StepTile icon="doc" tone="blue" />
               <span>
-                Read <span className="mono small">q3-market-report.pdf</span> — sections 3 and 5
+                Read <span className="mono small">q3-market-report.md</span> — sections 3 and 5
               </span>
             </li>
             <li>

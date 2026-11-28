@@ -1882,3 +1882,84 @@ a.file-row[aria-current="true"]:hover {
     background: none;
   }
 }
+
+/* ==========================================================================
+   Live agent
+   ========================================================================== */
+
+.demo-note {
+  margin: 0;
+  text-align: center;
+}
+.setup-banner {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--warm-panel);
+  color: var(--orange-fg);
+  line-height: 1.5;
+}
+.setup-banner code,
+.markdown code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.agent-error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--orange-tint);
+  color: var(--orange-fg);
+}
+.step-error {
+  color: var(--orange-fg);
+}
+.markdown > * {
+  margin: 0;
+}
+.markdown h1,
+.markdown h2,
+.markdown h3 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+}
+.markdown ol {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.markdown code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--seg-bg);
+}
+.markdown pre {
+  overflow-x: auto;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+}
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+.markdown table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.markdown th,
+.markdown td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+}
+.markdown th {
+  font-size: 12px;
+  color: var(--muted);
+}

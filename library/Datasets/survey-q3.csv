@@ -1,0 +1,469 @@
+respondent,plan,satisfaction,reason_for_leaving,comment
+Q3-0001,Team,3,Other,Budget freeze.
+Q3-0002,Business,1,Other,Budget freeze.
+Q3-0003,Starter,2,Pricing,Couldn't justify the cost to finance.
+Q3-0004,Business,3,Other,Budget freeze.
+Q3-0005,Business,4,Pricing,A competitor offered the same for less.
+Q3-0006,Business,4,Support,Hard to reach a human.
+Q3-0007,Business,3,Pricing,Couldn't justify the cost to finance.
+Q3-0008,Business,2,Pricing,Price went up at renewal.
+Q3-0009,Team,4,Support,Tickets took days to get answered.
+Q3-0010,Starter,2,Pricing,We were paying for features nobody touched.
+Q3-0011,Team,4,Onboarding,Setup checklist didn't match the app.
+Q3-0012,Starter,1,Other,Project was cancelled.
+Q3-0013,Business,5,Pricing,Couldn't justify the cost to finance.
+Q3-0014,Business,2,Onboarding,The new setup flow was confusing.
+Q3-0015,Starter,3,Other,Budget freeze.
+Q3-0016,Starter,4,Other,Project was cancelled.
+Q3-0017,Team,3,Missing integrations,Couldn't connect our data warehouse.
+Q3-0018,Business,5,Onboarding,Took weeks before the team used it daily.
+Q3-0019,Team,2,Pricing,Too expensive for what we actually use.
+Q3-0020,Starter,3,Other,Budget freeze.
+Q3-0021,Business,3,Other,Moved to an in-house tool.
+Q3-0022,Business,5,Pricing,Too expensive for what we actually use.
+Q3-0023,Team,5,Pricing,We were paying for features nobody touched.
+Q3-0024,Starter,2,Pricing,Price went up at renewal.
+Q3-0025,Starter,4,Pricing,We were paying for features nobody touched.
+Q3-0026,Starter,5,Onboarding,No one showed us how to import our data.
+Q3-0027,Business,2,Pricing,Too expensive for what we actually use.
+Q3-0028,Starter,2,Other,Company was acquired.
+Q3-0029,Business,3,Pricing,Couldn't justify the cost to finance.
+Q3-0030,Team,2,Other,Budget freeze.
+Q3-0031,Business,3,Other,Budget freeze.
+Q3-0032,Business,5,Onboarding,The new setup flow was confusing.
+Q3-0033,Team,3,Other,Project was cancelled.
+Q3-0034,Business,1,Onboarding,The new setup flow was confusing.
+Q3-0035,Starter,1,Support,Support couldn't solve our issue.
+Q3-0036,Team,2,Support,Hard to reach a human.
+Q3-0037,Business,3,Pricing,A competitor offered the same for less.
+Q3-0038,Starter,1,Other,Budget freeze.
+Q3-0039,Starter,4,Other,Budget freeze.
+Q3-0040,Starter,4,Other,Budget freeze.
+Q3-0041,Team,3,Other,Budget freeze.
+Q3-0042,Team,2,Pricing,Too expensive for what we actually use.
+Q3-0043,Starter,5,Other,Company was acquired.
+Q3-0044,Business,5,Pricing,Too expensive for what we actually use.
+Q3-0045,Starter,4,Pricing,Too expensive for what we actually use.
+Q3-0046,Starter,4,Other,Moved to an in-house tool.
+Q3-0047,Team,3,Pricing,Price went up at renewal.
+Q3-0048,Starter,3,Onboarding,Took weeks before the team used it daily.
+Q3-0049,Starter,4,Other,Moved to an in-house tool.
+Q3-0050,Business,1,Support,Support couldn't solve our issue.
+Q3-0051,Team,2,Pricing,Price went up at renewal.
+Q3-0052,Starter,2,Other,Budget freeze.
+Q3-0053,Business,1,Other,Project was cancelled.
+Q3-0054,Starter,3,Onboarding,Took weeks before the team used it daily.
+Q3-0055,Starter,5,Missing integrations,API was too limited for our workflow.
+Q3-0056,Business,3,Other,Project was cancelled.
+Q3-0057,Team,4,Support,Support couldn't solve our issue.
+Q3-0058,Team,2,Onboarding,Setup checklist didn't match the app.
+Q3-0059,Team,2,Other,Project was cancelled.
+Q3-0060,Starter,3,Pricing,Price went up at renewal.
+Q3-0061,Starter,2,Onboarding,Setup checklist didn't match the app.
+Q3-0062,Team,4,Missing integrations,Couldn't connect our data warehouse.
+Q3-0063,Team,3,Pricing,We were paying for features nobody touched.
+Q3-0064,Team,4,Other,Moved to an in-house tool.
+Q3-0065,Business,3,Other,Project was cancelled.
+Q3-0066,Team,2,Other,Company was acquired.
+Q3-0067,Business,1,Other,Company was acquired.
+Q3-0068,Starter,2,Pricing,A competitor offered the same for less.
+Q3-0069,Starter,4,Missing integrations,API was too limited for our workflow.
+Q3-0070,Team,1,Other,Company was acquired.
+Q3-0071,Business,5,Pricing,Couldn't justify the cost to finance.
+Q3-0072,Business,4,Missing integrations,Needed a Slack integration.
+Q3-0073,Business,1,Other,Company was acquired.
+Q3-0074,Team,2,Performance,App lagged with large files.
+Q3-0075,Business,3,Missing integrations,Couldn't connect our data warehouse.
+Q3-0076,Business,5,Pricing,We were paying for features nobody touched.
+Q3-0077,Starter,2,Other,Company was acquired.
+Q3-0078,Starter,5,Missing integrations,Needed a Slack integration.
+Q3-0079,Business,5,Pricing,We were paying for features nobody touched.
+Q3-0080,Team,2,Support,Support couldn't solve our issue.
+Q3-0081,Starter,3,Onboarding,The new setup flow was confusing.
+Q3-0082,Business,3,Onboarding,We never finished onboarding.
+Q3-0083,Starter,2,Onboarding,No one showed us how to import our data.
+Q3-0084,Business,3,Other,Company was acquired.
+Q3-0085,Starter,1,Other,Project was cancelled.
+Q3-0086,Business,4,Onboarding,We never finished onboarding.
+Q3-0087,Business,2,Other,Budget freeze.
+Q3-0088,Business,5,Pricing,Couldn't justify the cost to finance.
+Q3-0089,Business,1,Other,Company was acquired.
+Q3-0090,Starter,5,Missing integrations,Couldn't connect our data warehouse.
+Q3-0091,Business,5,Other,Moved to an in-house tool.
+Q3-0092,Starter,3,Other,Project was cancelled.
+Q3-0093,Business,4,Pricing,Price went up at renewal.
+Q3-0094,Starter,3,Missing integrations,Needed a Slack integration.
+Q3-0095,Team,3,Missing integrations,API was too limited for our workflow.
+Q3-0096,Business,2,Onboarding,Took weeks before the team used it daily.
+Q3-0097,Team,3,Other,Project was cancelled.
+Q3-0098,Team,4,Other,Moved to an in-house tool.
+Q3-0099,Team,4,Performance,App lagged with large files.
+Q3-0100,Starter,4,Other,Company was acquired.
+Q3-0101,Starter,3,Onboarding,Setup checklist didn't match the app.
+Q3-0102,Starter,5,Performance,Exports timed out.
+Q3-0103,Starter,5,Onboarding,Took weeks before the team used it daily.
+Q3-0104,Team,4,Missing integrations,No Salesforce sync.
+Q3-0105,Business,4,Missing integrations,Couldn't connect our data warehouse.
+Q3-0106,Business,2,Onboarding,We never finished onboarding.
+Q3-0107,Starter,3,Pricing,Too expensive for what we actually use.
+Q3-0108,Starter,5,Other,Project was cancelled.
+Q3-0109,Business,3,Other,Project was cancelled.
+Q3-0110,Starter,2,Onboarding,We never finished onboarding.
+Q3-0111,Starter,1,Missing integrations,API was too limited for our workflow.
+Q3-0112,Business,3,Pricing,Price went up at renewal.
+Q3-0113,Business,2,Pricing,We were paying for features nobody touched.
+Q3-0114,Starter,4,Support,Tickets took days to get answered.
+Q3-0115,Team,4,Onboarding,We never finished onboarding.
+Q3-0116,Starter,5,Support,Tickets took days to get answered.
+Q3-0117,Starter,2,Support,Support couldn't solve our issue.
+Q3-0118,Team,4,Support,Hard to reach a human.
+Q3-0119,Business,4,Missing integrations,Needed a Slack integration.
+Q3-0120,Starter,2,Other,Company was acquired.
+Q3-0121,Team,1,Support,Hard to reach a human.
+Q3-0122,Starter,3,Other,Moved to an in-house tool.
+Q3-0123,Business,5,Support,Hard to reach a human.
+Q3-0124,Team,5,Pricing,A competitor offered the same for less.
+Q3-0125,Team,5,Pricing,Couldn't justify the cost to finance.
+Q3-0126,Business,1,Onboarding,Setup checklist didn't match the app.
+Q3-0127,Starter,2,Support,Hard to reach a human.
+Q3-0128,Business,2,Pricing,A competitor offered the same for less.
+Q3-0129,Starter,2,Pricing,Price went up at renewal.
+Q3-0130,Starter,5,Pricing,Price went up at renewal.
+Q3-0131,Team,1,Onboarding,No one showed us how to import our data.
+Q3-0132,Team,4,Pricing,Too expensive for what we actually use.
+Q3-0133,Starter,2,Performance,Dashboards were slow to load.
+Q3-0134,Starter,5,Other,Budget freeze.
+Q3-0135,Business,4,Pricing,Price went up at renewal.
+Q3-0136,Starter,5,Support,Tickets took days to get answered.
+Q3-0137,Team,1,Missing integrations,Needed a Slack integration.
+Q3-0138,Business,4,Support,Tickets took days to get answered.
+Q3-0139,Starter,4,Pricing,Too expensive for what we actually use.
+Q3-0140,Starter,2,Performance,Exports timed out.
+Q3-0141,Business,4,Support,Tickets took days to get answered.
+Q3-0142,Team,4,Onboarding,The new setup flow was confusing.
+Q3-0143,Team,2,Missing integrations,Needed a Slack integration.
+Q3-0144,Team,1,Support,Support couldn't solve our issue.
+Q3-0145,Starter,2,Other,Budget freeze.
+Q3-0146,Team,1,Onboarding,The new setup flow was confusing.
+Q3-0147,Starter,2,Other,Company was acquired.
+Q3-0148,Business,4,Onboarding,The new setup flow was confusing.
+Q3-0149,Starter,2,Other,Company was acquired.
+Q3-0150,Starter,3,Onboarding,No one showed us how to import our data.
+Q3-0151,Business,3,Other,Moved to an in-house tool.
+Q3-0152,Starter,4,Support,Support couldn't solve our issue.
+Q3-0153,Starter,3,Pricing,We were paying for features nobody touched.
+Q3-0154,Starter,5,Support,Hard to reach a human.
+Q3-0155,Team,2,Other,Moved to an in-house tool.
+Q3-0156,Team,2,Pricing,Too expensive for what we actually use.
+Q3-0157,Business,5,Pricing,Price went up at renewal.
+Q3-0158,Business,3,Pricing,We were paying for features nobody touched.
+Q3-0159,Business,1,Missing integrations,API was too limited for our workflow.
+Q3-0160,Starter,2,Support,Tickets took days to get answered.
+Q3-0161,Team,5,Pricing,Too expensive for what we actually use.
+Q3-0162,Business,5,Pricing,A competitor offered the same for less.
+Q3-0163,Business,4,Support,Support couldn't solve our issue.
+Q3-0164,Business,2,Pricing,Couldn't justify the cost to finance.
+Q3-0165,Starter,3,Other,Moved to an in-house tool.
+Q3-0166,Starter,2,Other,Company was acquired.
+Q3-0167,Business,3,Other,Company was acquired.
+Q3-0168,Starter,5,Onboarding,We never finished onboarding.
+Q3-0169,Business,2,Other,Moved to an in-house tool.
+Q3-0170,Team,5,Pricing,We were paying for features nobody touched.
+Q3-0171,Team,4,Other,Budget freeze.
+Q3-0172,Starter,1,Other,Moved to an in-house tool.
+Q3-0173,Starter,1,Other,Moved to an in-house tool.
+Q3-0174,Team,4,Onboarding,The new setup flow was confusing.
+Q3-0175,Team,5,Other,Budget freeze.
+Q3-0176,Business,1,Performance,Exports timed out.
+Q3-0177,Team,3,Other,Moved to an in-house tool.
+Q3-0178,Starter,4,Pricing,Price went up at renewal.
+Q3-0179,Starter,2,Missing integrations,API was too limited for our workflow.
+Q3-0180,Team,5,Pricing,Couldn't justify the cost to finance.
+Q3-0181,Business,5,Pricing,Too expensive for what we actually use.
+Q3-0182,Team,2,Other,Budget freeze.
+Q3-0183,Starter,4,Pricing,Couldn't justify the cost to finance.
+Q3-0184,Business,2,Pricing,Couldn't justify the cost to finance.
+Q3-0185,Team,3,Other,Company was acquired.
+Q3-0186,Team,5,Support,Support couldn't solve our issue.
+Q3-0187,Team,4,Pricing,We were paying for features nobody touched.
+Q3-0188,Business,1,Onboarding,The new setup flow was confusing.
+Q3-0189,Business,1,Missing integrations,No Salesforce sync.
+Q3-0190,Starter,4,Missing integrations,No Salesforce sync.
+Q3-0191,Starter,3,Pricing,Too expensive for what we actually use.
+Q3-0192,Team,3,Other,Project was cancelled.
+Q3-0193,Business,5,Performance,Dashboards were slow to load.
+Q3-0194,Team,5,Onboarding,We never finished onboarding.
+Q3-0195,Starter,4,Pricing,Couldn't justify the cost to finance.
+Q3-0196,Starter,4,Pricing,We were paying for features nobody touched.
+Q3-0197,Team,2,Missing integrations,API was too limited for our workflow.
+Q3-0198,Business,2,Missing integrations,API was too limited for our workflow.
+Q3-0199,Starter,4,Pricing,Couldn't justify the cost to finance.
+Q3-0200,Team,4,Other,Moved to an in-house tool.
+Q3-0201,Business,2,Onboarding,We never finished onboarding.
+Q3-0202,Business,4,Other,Company was acquired.
+Q3-0203,Starter,4,Performance,Exports timed out.
+Q3-0204,Starter,4,Other,Company was acquired.
+Q3-0205,Team,4,Pricing,Price went up at renewal.
+Q3-0206,Business,2,Pricing,Couldn't justify the cost to finance.
+Q3-0207,Starter,3,Pricing,A competitor offered the same for less.
+Q3-0208,Team,3,Other,Moved to an in-house tool.
+Q3-0209,Business,3,Support,Support couldn't solve our issue.
+Q3-0210,Team,5,Support,Support couldn't solve our issue.
+Q3-0211,Business,3,Pricing,We were paying for features nobody touched.
+Q3-0212,Business,1,Support,Support couldn't solve our issue.
+Q3-0213,Team,3,Pricing,Price went up at renewal.
+Q3-0214,Starter,1,Support,Tickets took days to get answered.
+Q3-0215,Team,3,Other,Moved to an in-house tool.
+Q3-0216,Starter,4,Other,Moved to an in-house tool.
+Q3-0217,Starter,2,Missing integrations,Needed a Slack integration.
+Q3-0218,Starter,4,Other,Budget freeze.
+Q3-0219,Team,5,Pricing,Couldn't justify the cost to finance.
+Q3-0220,Team,3,Pricing,A competitor offered the same for less.
+Q3-0221,Business,4,Pricing,We were paying for features nobody touched.
+Q3-0222,Team,2,Pricing,A competitor offered the same for less.
+Q3-0223,Starter,2,Pricing,A competitor offered the same for less.
+Q3-0224,Team,5,Onboarding,Took weeks before the team used it daily.
+Q3-0225,Business,2,Missing integrations,Needed a Slack integration.
+Q3-0226,Team,2,Other,Company was acquired.
+Q3-0227,Business,3,Missing integrations,Needed a Slack integration.
+Q3-0228,Starter,5,Support,Hard to reach a human.
+Q3-0229,Team,2,Support,Hard to reach a human.
+Q3-0230,Starter,2,Pricing,We were paying for features nobody touched.
+Q3-0231,Business,3,Other,Project was cancelled.
+Q3-0232,Team,3,Missing integrations,API was too limited for our workflow.
+Q3-0233,Starter,2,Onboarding,We never finished onboarding.
+Q3-0234,Business,2,Pricing,Couldn't justify the cost to finance.
+Q3-0235,Team,4,Other,Moved to an in-house tool.
+Q3-0236,Team,4,Pricing,We were paying for features nobody touched.
+Q3-0237,Business,4,Missing integrations,No Salesforce sync.
+Q3-0238,Starter,5,Pricing,A competitor offered the same for less.
+Q3-0239,Team,3,Support,Support couldn't solve our issue.
+Q3-0240,Team,5,Other,Project was cancelled.
+Q3-0241,Business,4,Support,Hard to reach a human.
+Q3-0242,Team,4,Performance,Dashboards were slow to load.
+Q3-0243,Business,5,Pricing,Too expensive for what we actually use.
+Q3-0244,Starter,4,Missing integrations,Couldn't connect our data warehouse.
+Q3-0245,Business,4,Onboarding,We never finished onboarding.
+Q3-0246,Team,2,Other,Budget freeze.
+Q3-0247,Business,2,Missing integrations,API was too limited for our workflow.
+Q3-0248,Team,3,Pricing,We were paying for features nobody touched.
+Q3-0249,Business,2,Pricing,Couldn't justify the cost to finance.
+Q3-0250,Team,5,Pricing,Price went up at renewal.
+Q3-0251,Business,5,Pricing,A competitor offered the same for less.
+Q3-0252,Business,4,Pricing,Price went up at renewal.
+Q3-0253,Starter,4,Pricing,Too expensive for what we actually use.
+Q3-0254,Starter,1,Onboarding,We never finished onboarding.
+Q3-0255,Business,5,Other,Budget freeze.
+Q3-0256,Team,2,Onboarding,The new setup flow was confusing.
+Q3-0257,Business,2,Pricing,Couldn't justify the cost to finance.
+Q3-0258,Team,1,Other,Moved to an in-house tool.
+Q3-0259,Starter,3,Performance,Dashboards were slow to load.
+Q3-0260,Business,5,Onboarding,No one showed us how to import our data.
+Q3-0261,Starter,2,Pricing,Too expensive for what we actually use.
+Q3-0262,Team,2,Onboarding,No one showed us how to import our data.
+Q3-0263,Team,2,Pricing,Too expensive for what we actually use.
+Q3-0264,Starter,2,Other,Project was cancelled.
+Q3-0265,Team,3,Onboarding,Took weeks before the team used it daily.
+Q3-0266,Team,5,Other,Budget freeze.
+Q3-0267,Starter,1,Other,Moved to an in-house tool.
+Q3-0268,Business,4,Other,Project was cancelled.
+Q3-0269,Business,3,Other,Company was acquired.
+Q3-0270,Business,5,Pricing,Price went up at renewal.
+Q3-0271,Team,4,Onboarding,The new setup flow was confusing.
+Q3-0272,Team,3,Onboarding,Setup checklist didn't match the app.
+Q3-0273,Business,5,Other,Moved to an in-house tool.
+Q3-0274,Business,5,Onboarding,No one showed us how to import our data.
+Q3-0275,Starter,1,Other,Company was acquired.
+Q3-0276,Starter,2,Pricing,Too expensive for what we actually use.
+Q3-0277,Business,5,Other,Company was acquired.
+Q3-0278,Team,2,Other,Moved to an in-house tool.
+Q3-0279,Business,4,Pricing,We were paying for features nobody touched.
+Q3-0280,Team,5,Other,Project was cancelled.
+Q3-0281,Team,2,Support,Tickets took days to get answered.
+Q3-0282,Starter,3,Other,Company was acquired.
+Q3-0283,Starter,2,Pricing,Too expensive for what we actually use.
+Q3-0284,Starter,5,Other,Budget freeze.
+Q3-0285,Business,4,Missing integrations,Needed a Slack integration.
+Q3-0286,Team,1,Other,Budget freeze.
+Q3-0287,Team,4,Pricing,A competitor offered the same for less.
+Q3-0288,Team,1,Other,Budget freeze.
+Q3-0289,Team,3,Onboarding,Setup checklist didn't match the app.
+Q3-0290,Starter,4,Pricing,A competitor offered the same for less.
+Q3-0291,Business,5,Other,Moved to an in-house tool.
+Q3-0292,Business,3,Pricing,Too expensive for what we actually use.
+Q3-0293,Starter,3,Onboarding,Setup checklist didn't match the app.
+Q3-0294,Business,3,Support,Hard to reach a human.
+Q3-0295,Business,3,Pricing,Price went up at renewal.
+Q3-0296,Team,2,Pricing,We were paying for features nobody touched.
+Q3-0297,Starter,3,Other,Budget freeze.
+Q3-0298,Team,2,Onboarding,We never finished onboarding.
+Q3-0299,Business,3,Onboarding,The new setup flow was confusing.
+Q3-0300,Starter,1,Missing integrations,Needed a Slack integration.
+Q3-0301,Starter,2,Other,Project was cancelled.
+Q3-0302,Starter,4,Other,Moved to an in-house tool.
+Q3-0303,Starter,5,Pricing,A competitor offered the same for less.
+Q3-0304,Starter,1,Missing integrations,API was too limited for our workflow.
+Q3-0305,Business,2,Other,Company was acquired.
+Q3-0306,Team,1,Missing integrations,No Salesforce sync.
+Q3-0307,Business,3,Pricing,Price went up at renewal.
+Q3-0308,Team,2,Support,Support couldn't solve our issue.
+Q3-0309,Business,3,Support,Tickets took days to get answered.
+Q3-0310,Starter,2,Pricing,We were paying for features nobody touched.
+Q3-0311,Business,3,Other,Budget freeze.
+Q3-0312,Team,1,Missing integrations,Needed a Slack integration.
+Q3-0313,Team,3,Missing integrations,No Salesforce sync.
+Q3-0314,Team,4,Pricing,Couldn't justify the cost to finance.
+Q3-0315,Business,4,Pricing,Couldn't justify the cost to finance.
+Q3-0316,Business,2,Onboarding,We never finished onboarding.
+Q3-0317,Business,4,Performance,Dashboards were slow to load.
+Q3-0318,Starter,4,Onboarding,We never finished onboarding.
+Q3-0319,Team,5,Other,Project was cancelled.
+Q3-0320,Business,2,Other,Company was acquired.
+Q3-0321,Business,2,Onboarding,The new setup flow was confusing.
+Q3-0322,Starter,3,Support,Tickets took days to get answered.
+Q3-0323,Business,1,Support,Tickets took days to get answered.
+Q3-0324,Team,5,Onboarding,Setup checklist didn't match the app.
+Q3-0325,Team,1,Missing integrations,Needed a Slack integration.
+Q3-0326,Starter,4,Pricing,A competitor offered the same for less.
+Q3-0327,Starter,2,Other,Moved to an in-house tool.
+Q3-0328,Business,1,Support,Hard to reach a human.
+Q3-0329,Business,4,Other,Budget freeze.
+Q3-0330,Team,3,Other,Project was cancelled.
+Q3-0331,Business,5,Pricing,Too expensive for what we actually use.
+Q3-0332,Business,2,Missing integrations,Needed a Slack integration.
+Q3-0333,Starter,2,Pricing,Price went up at renewal.
+Q3-0334,Team,2,Pricing,We were paying for features nobody touched.
+Q3-0335,Starter,1,Support,Support couldn't solve our issue.
+Q3-0336,Business,2,Pricing,A competitor offered the same for less.
+Q3-0337,Starter,5,Other,Project was cancelled.
+Q3-0338,Business,5,Onboarding,Setup checklist didn't match the app.
+Q3-0339,Business,4,Pricing,Couldn't justify the cost to finance.
+Q3-0340,Team,5,Pricing,Couldn't justify the cost to finance.
+Q3-0341,Business,5,Pricing,Too expensive for what we actually use.
+Q3-0342,Business,4,Onboarding,Setup checklist didn't match the app.
+Q3-0343,Starter,2,Pricing,Price went up at renewal.
+Q3-0344,Team,5,Pricing,We were paying for features nobody touched.
+Q3-0345,Starter,2,Other,Budget freeze.
+Q3-0346,Business,3,Pricing,Too expensive for what we actually use.
+Q3-0347,Starter,2,Other,Project was cancelled.
+Q3-0348,Starter,5,Pricing,Couldn't justify the cost to finance.
+Q3-0349,Team,3,Pricing,Too expensive for what we actually use.
+Q3-0350,Business,4,Other,Project was cancelled.
+Q3-0351,Team,5,Onboarding,No one showed us how to import our data.
+Q3-0352,Team,4,Onboarding,Took weeks before the team used it daily.
+Q3-0353,Starter,3,Pricing,Price went up at renewal.
+Q3-0354,Team,3,Pricing,Too expensive for what we actually use.
+Q3-0355,Team,3,Other,Moved to an in-house tool.
+Q3-0356,Business,3,Onboarding,Took weeks before the team used it daily.
+Q3-0357,Business,4,Pricing,Couldn't justify the cost to finance.
+Q3-0358,Starter,1,Missing integrations,Needed a Slack integration.
+Q3-0359,Business,3,Onboarding,Setup checklist didn't match the app.
+Q3-0360,Team,3,Pricing,We were paying for features nobody touched.
+Q3-0361,Starter,3,Pricing,Too expensive for what we actually use.
+Q3-0362,Team,1,Other,Moved to an in-house tool.
+Q3-0363,Business,5,Pricing,Too expensive for what we actually use.
+Q3-0364,Business,1,Onboarding,Took weeks before the team used it daily.
+Q3-0365,Team,1,Missing integrations,API was too limited for our workflow.
+Q3-0366,Team,4,Pricing,A competitor offered the same for less.
+Q3-0367,Team,3,Other,Company was acquired.
+Q3-0368,Business,3,Pricing,We were paying for features nobody touched.
+Q3-0369,Team,4,Other,Moved to an in-house tool.
+Q3-0370,Team,5,Pricing,Price went up at renewal.
+Q3-0371,Team,4,Missing integrations,Needed a Slack integration.
+Q3-0372,Starter,4,Pricing,Too expensive for what we actually use.
+Q3-0373,Business,2,Support,Tickets took days to get answered.
+Q3-0374,Starter,3,Onboarding,Took weeks before the team used it daily.
+Q3-0375,Business,5,Other,Moved to an in-house tool.
+Q3-0376,Business,3,Other,Moved to an in-house tool.
+Q3-0377,Team,2,Pricing,Too expensive for what we actually use.
+Q3-0378,Business,2,Missing integrations,No Salesforce sync.
+Q3-0379,Team,3,Other,Company was acquired.
+Q3-0380,Starter,1,Missing integrations,No Salesforce sync.
+Q3-0381,Business,1,Other,Budget freeze.
+Q3-0382,Team,4,Other,Budget freeze.
+Q3-0383,Starter,2,Support,Hard to reach a human.
+Q3-0384,Starter,5,Onboarding,Setup checklist didn't match the app.
+Q3-0385,Business,3,Onboarding,Setup checklist didn't match the app.
+Q3-0386,Team,3,Other,Company was acquired.
+Q3-0387,Team,1,Support,Support couldn't solve our issue.
+Q3-0388,Starter,3,Onboarding,We never finished onboarding.
+Q3-0389,Business,5,Missing integrations,Couldn't connect our data warehouse.
+Q3-0390,Team,1,Support,Hard to reach a human.
+Q3-0391,Team,5,Pricing,We were paying for features nobody touched.
+Q3-0392,Starter,2,Support,Support couldn't solve our issue.
+Q3-0393,Team,5,Onboarding,No one showed us how to import our data.
+Q3-0394,Team,2,Other,Company was acquired.
+Q3-0395,Business,2,Other,Budget freeze.
+Q3-0396,Business,4,Other,Budget freeze.
+Q3-0397,Team,2,Pricing,Price went up at renewal.
+Q3-0398,Starter,2,Missing integrations,No Salesforce sync.
+Q3-0399,Team,4,Performance,Dashboards were slow to load.
+Q3-0400,Team,1,Missing integrations,No Salesforce sync.
+Q3-0401,Starter,5,Onboarding,No one showed us how to import our data.
+Q3-0402,Team,2,Onboarding,We never finished onboarding.
+Q3-0403,Business,1,Onboarding,We never finished onboarding.
+Q3-0404,Team,3,Missing integrations,API was too limited for our workflow.
+Q3-0405,Business,4,Missing integrations,API was too limited for our workflow.
+Q3-0406,Team,2,Pricing,We were paying for features nobody touched.
+Q3-0407,Starter,4,Pricing,Couldn't justify the cost to finance.
+Q3-0408,Team,3,Pricing,Too expensive for what we actually use.
+Q3-0409,Business,3,Support,Support couldn't solve our issue.
+Q3-0410,Starter,2,Pricing,Couldn't justify the cost to finance.
+Q3-0411,Business,5,Missing integrations,No Salesforce sync.
+Q3-0412,Team,5,Missing integrations,No Salesforce sync.
+Q3-0413,Team,2,Pricing,Too expensive for what we actually use.
+Q3-0414,Starter,3,Missing integrations,Couldn't connect our data warehouse.
+Q3-0415,Business,4,Performance,App lagged with large files.
+Q3-0416,Team,5,Pricing,Too expensive for what we actually use.
+Q3-0417,Team,4,Pricing,Couldn't justify the cost to finance.
+Q3-0418,Team,1,Onboarding,Took weeks before the team used it daily.
+Q3-0419,Team,4,Performance,Exports timed out.
+Q3-0420,Team,2,Pricing,A competitor offered the same for less.
+Q3-0421,Starter,3,Onboarding,No one showed us how to import our data.
+Q3-0422,Team,4,Pricing,Couldn't justify the cost to finance.
+Q3-0423,Starter,2,Support,Hard to reach a human.
+Q3-0424,Business,3,Onboarding,The new setup flow was confusing.
+Q3-0425,Business,4,Performance,Exports timed out.
+Q3-0426,Team,4,Onboarding,The new setup flow was confusing.
+Q3-0427,Team,5,Other,Project was cancelled.
+Q3-0428,Business,2,Other,Moved to an in-house tool.
+Q3-0429,Team,4,Pricing,Price went up at renewal.
+Q3-0430,Team,1,Support,Support couldn't solve our issue.
+Q3-0431,Business,1,Onboarding,Setup checklist didn't match the app.
+Q3-0432,Starter,2,Missing integrations,Couldn't connect our data warehouse.
+Q3-0433,Starter,3,Onboarding,The new setup flow was confusing.
+Q3-0434,Business,5,Pricing,Couldn't justify the cost to finance.
+Q3-0435,Team,3,Pricing,Too expensive for what we actually use.
+Q3-0436,Starter,1,Onboarding,Setup checklist didn't match the app.
+Q3-0437,Team,5,Other,Project was cancelled.
+Q3-0438,Business,4,Other,Project was cancelled.
+Q3-0439,Business,1,Missing integrations,Couldn't connect our data warehouse.
+Q3-0440,Team,4,Pricing,Couldn't justify the cost to finance.
+Q3-0441,Team,4,Pricing,Too expensive for what we actually use.
+Q3-0442,Business,1,Other,Project was cancelled.
+Q3-0443,Team,2,Other,Moved to an in-house tool.
+Q3-0444,Starter,2,Performance,App lagged with large files.
+Q3-0445,Team,4,Pricing,A competitor offered the same for less.
+Q3-0446,Team,4,Onboarding,We never finished onboarding.
+Q3-0447,Team,1,Missing integrations,No Salesforce sync.
+Q3-0448,Team,2,Onboarding,The new setup flow was confusing.
+Q3-0449,Starter,2,Performance,Exports timed out.
+Q3-0450,Business,1,Support,Hard to reach a human.
+Q3-0451,Starter,5,Support,Tickets took days to get answered.
+Q3-0452,Starter,5,Missing integrations,Couldn't connect our data warehouse.
+Q3-0453,Starter,3,Performance,Dashboards were slow to load.
+Q3-0454,Team,1,Missing integrations,No Salesforce sync.
+Q3-0455,Business,2,Pricing,Price went up at renewal.
+Q3-0456,Business,1,Onboarding,No one showed us how to import our data.
+Q3-0457,Starter,5,Pricing,Couldn't justify the cost to finance.
+Q3-0458,Starter,2,Pricing,Price went up at renewal.
+Q3-0459,Business,3,Missing integrations,Couldn't connect our data warehouse.
+Q3-0460,Team,4,Pricing,Too expensive for what we actually use.
+Q3-0461,Business,1,Other,Budget freeze.
+Q3-0462,Business,1,Missing integrations,Needed a Slack integration.
+Q3-0463,Team,3,Pricing,A competitor offered the same for less.
+Q3-0464,Starter,1,Onboarding,The new setup flow was confusing.
+Q3-0465,Team,5,Onboarding,We never finished onboarding.
+Q3-0466,Starter,5,Other,Project was cancelled.
+Q3-0467,Starter,5,Pricing,A competitor offered the same for less.
+Q3-0468,Starter,5,Missing integrations,API was too limited for our workflow.

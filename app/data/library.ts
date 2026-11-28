@@ -66,71 +66,24 @@ export const COLLECTIONS: { name: string; tone: Tone }[] = [
   { name: "Datasets", tone: "green" },
 ];
 
-/** Folder tree shown in the agent's file navigator. */
-export type TreeFile = { name: string; icon: IconName; tone: Tone; isNew?: boolean };
+/** Folder tree shown in the agent's file navigator (built from the real library on the server). */
+/** `path` is the library-relative path when the tree comes from the real library. */
+export type TreeFile = { name: string; path?: string; icon: IconName; tone: Tone; isNew?: boolean };
 export type TreeFolder = { id: string; name: string; children: TreeNode[] };
 export type TreeNode = TreeFile | TreeFolder;
 
 export const isFolder = (n: TreeNode): n is TreeFolder => "children" in n;
 
-export const TREE: TreeNode[] = [
-  {
-    id: "research",
-    name: "Research",
-    children: [
-      {
-        id: "q3",
-        name: "Q3 Market Study",
-        children: [
-          {
-            id: "interviews",
-            name: "Interviews",
-            children: [
-              { name: "interview-01.m4a", icon: "audio", tone: "orange" },
-              { name: "interview-03.m4a", icon: "audio", tone: "orange" },
-            ],
-          },
-          { name: "brief.md", icon: "doc", tone: "blue" },
-          { name: "churn-model.py", icon: "code", tone: "green" },
-          { name: "churn-summary.md", icon: "doc", tone: "blue", isNew: true },
-          { name: "competitor-landscape.png", icon: "image", tone: "orange" },
-          { name: "q3-market-report.pdf", icon: "doc", tone: "blue" },
-          { name: "survey-responses.csv", icon: "table", tone: "green" },
-        ],
-      },
-      {
-        id: "pricing",
-        name: "Pricing 2026",
-        children: [{ name: "pricing-notes.md", icon: "doc", tone: "blue" }],
-      },
-    ],
-  },
-  {
-    id: "design",
-    name: "Design assets",
-    children: [
-      { name: "hero-shot.jpg", icon: "image", tone: "orange" },
-      { name: "logo-final.svg", icon: "image", tone: "orange" },
-    ],
-  },
-  {
-    id: "datasets",
-    name: "Datasets",
-    children: [
-      { name: "crm-accounts.parquet", icon: "table", tone: "green" },
-      { name: "survey-q2.csv", icon: "table", tone: "green" },
-      { name: "survey-q3.csv", icon: "table", tone: "green" },
-    ],
-  },
-];
+export const fileKey = (f: TreeFile) => f.path ?? f.name;
+export const baseName = (key: string) => key.split("/").pop() ?? key;
 
-/** Look up a file's tone anywhere in the tree (used for context chips). */
-export function toneOf(name: string, nodes: TreeNode[] = TREE): Tone | undefined {
+/** Look up a file's tone anywhere in the tree by its key (path or name). */
+export function toneOf(key: string, nodes: TreeNode[]): Tone | undefined {
   for (const n of nodes) {
     if (isFolder(n)) {
-      const t = toneOf(name, n.children);
+      const t = toneOf(key, n.children);
       if (t) return t;
-    } else if (n.name === name) {
+    } else if (fileKey(n) === key) {
       return n.tone;
     }
   }

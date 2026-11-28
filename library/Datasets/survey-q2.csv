@@ -1,0 +1,413 @@
+respondent,plan,satisfaction,reason_for_leaving,comment
+Q2-0001,Team,2,Missing integrations,No Salesforce sync.
+Q2-0002,Starter,5,Other,Moved to an in-house tool.
+Q2-0003,Team,3,Other,Moved to an in-house tool.
+Q2-0004,Business,3,Support,Tickets took days to get answered.
+Q2-0005,Business,3,Onboarding,Took weeks before the team used it daily.
+Q2-0006,Team,5,Other,Company was acquired.
+Q2-0007,Team,1,Other,Moved to an in-house tool.
+Q2-0008,Starter,2,Pricing,Too expensive for what we actually use.
+Q2-0009,Starter,4,Pricing,Too expensive for what we actually use.
+Q2-0010,Starter,3,Pricing,Too expensive for what we actually use.
+Q2-0011,Team,5,Pricing,We were paying for features nobody touched.
+Q2-0012,Team,2,Pricing,We were paying for features nobody touched.
+Q2-0013,Starter,4,Pricing,We were paying for features nobody touched.
+Q2-0014,Team,2,Other,Project was cancelled.
+Q2-0015,Business,5,Missing integrations,API was too limited for our workflow.
+Q2-0016,Team,3,Pricing,Couldn't justify the cost to finance.
+Q2-0017,Business,3,Pricing,Price went up at renewal.
+Q2-0018,Starter,2,Pricing,We were paying for features nobody touched.
+Q2-0019,Team,4,Performance,Exports timed out.
+Q2-0020,Team,2,Pricing,Couldn't justify the cost to finance.
+Q2-0021,Starter,5,Other,Moved to an in-house tool.
+Q2-0022,Starter,2,Pricing,Too expensive for what we actually use.
+Q2-0023,Team,4,Onboarding,No one showed us how to import our data.
+Q2-0024,Team,3,Other,Company was acquired.
+Q2-0025,Starter,1,Support,Tickets took days to get answered.
+Q2-0026,Business,4,Support,Hard to reach a human.
+Q2-0027,Starter,1,Performance,App lagged with large files.
+Q2-0028,Team,2,Missing integrations,No Salesforce sync.
+Q2-0029,Team,3,Pricing,A competitor offered the same for less.
+Q2-0030,Team,1,Missing integrations,Needed a Slack integration.
+Q2-0031,Starter,5,Performance,Dashboards were slow to load.
+Q2-0032,Starter,1,Onboarding,We never finished onboarding.
+Q2-0033,Starter,2,Pricing,We were paying for features nobody touched.
+Q2-0034,Team,1,Onboarding,We never finished onboarding.
+Q2-0035,Starter,4,Pricing,Price went up at renewal.
+Q2-0036,Team,1,Support,Tickets took days to get answered.
+Q2-0037,Business,5,Other,Company was acquired.
+Q2-0038,Business,1,Other,Budget freeze.
+Q2-0039,Team,1,Other,Company was acquired.
+Q2-0040,Business,1,Performance,App lagged with large files.
+Q2-0041,Business,5,Missing integrations,Couldn't connect our data warehouse.
+Q2-0042,Starter,2,Pricing,Price went up at renewal.
+Q2-0043,Team,3,Onboarding,No one showed us how to import our data.
+Q2-0044,Business,4,Missing integrations,Couldn't connect our data warehouse.
+Q2-0045,Team,2,Pricing,Price went up at renewal.
+Q2-0046,Team,3,Missing integrations,Needed a Slack integration.
+Q2-0047,Team,3,Support,Tickets took days to get answered.
+Q2-0048,Team,3,Support,Hard to reach a human.
+Q2-0049,Team,4,Onboarding,Setup checklist didn't match the app.
+Q2-0050,Team,4,Missing integrations,Couldn't connect our data warehouse.
+Q2-0051,Starter,4,Other,Budget freeze.
+Q2-0052,Business,2,Support,Hard to reach a human.
+Q2-0053,Team,5,Pricing,Couldn't justify the cost to finance.
+Q2-0054,Team,3,Pricing,Couldn't justify the cost to finance.
+Q2-0055,Starter,1,Other,Budget freeze.
+Q2-0056,Team,4,Missing integrations,Needed a Slack integration.
+Q2-0057,Team,4,Support,Tickets took days to get answered.
+Q2-0058,Team,3,Missing integrations,API was too limited for our workflow.
+Q2-0059,Team,5,Onboarding,We never finished onboarding.
+Q2-0060,Team,5,Pricing,Too expensive for what we actually use.
+Q2-0061,Team,5,Pricing,We were paying for features nobody touched.
+Q2-0062,Team,2,Pricing,Couldn't justify the cost to finance.
+Q2-0063,Starter,5,Missing integrations,API was too limited for our workflow.
+Q2-0064,Business,2,Other,Company was acquired.
+Q2-0065,Team,2,Other,Moved to an in-house tool.
+Q2-0066,Business,2,Other,Budget freeze.
+Q2-0067,Business,2,Other,Project was cancelled.
+Q2-0068,Team,2,Other,Budget freeze.
+Q2-0069,Business,3,Pricing,Too expensive for what we actually use.
+Q2-0070,Team,1,Other,Moved to an in-house tool.
+Q2-0071,Team,3,Pricing,Price went up at renewal.
+Q2-0072,Business,4,Onboarding,Took weeks before the team used it daily.
+Q2-0073,Business,5,Pricing,Couldn't justify the cost to finance.
+Q2-0074,Business,2,Other,Project was cancelled.
+Q2-0075,Business,4,Pricing,Price went up at renewal.
+Q2-0076,Team,4,Pricing,Couldn't justify the cost to finance.
+Q2-0077,Team,4,Missing integrations,Couldn't connect our data warehouse.
+Q2-0078,Business,2,Pricing,We were paying for features nobody touched.
+Q2-0079,Team,3,Pricing,We were paying for features nobody touched.
+Q2-0080,Business,4,Pricing,A competitor offered the same for less.
+Q2-0081,Team,5,Other,Budget freeze.
+Q2-0082,Team,1,Missing integrations,Couldn't connect our data warehouse.
+Q2-0083,Business,3,Support,Support couldn't solve our issue.
+Q2-0084,Team,4,Pricing,A competitor offered the same for less.
+Q2-0085,Starter,1,Support,Hard to reach a human.
+Q2-0086,Starter,2,Support,Tickets took days to get answered.
+Q2-0087,Business,2,Pricing,Too expensive for what we actually use.
+Q2-0088,Team,3,Onboarding,We never finished onboarding.
+Q2-0089,Team,5,Onboarding,We never finished onboarding.
+Q2-0090,Team,4,Pricing,Price went up at renewal.
+Q2-0091,Team,4,Missing integrations,API was too limited for our workflow.
+Q2-0092,Starter,5,Other,Moved to an in-house tool.
+Q2-0093,Team,2,Support,Hard to reach a human.
+Q2-0094,Starter,2,Performance,Dashboards were slow to load.
+Q2-0095,Team,2,Performance,Exports timed out.
+Q2-0096,Business,5,Pricing,We were paying for features nobody touched.
+Q2-0097,Team,2,Support,Support couldn't solve our issue.
+Q2-0098,Team,2,Pricing,Too expensive for what we actually use.
+Q2-0099,Team,5,Other,Company was acquired.
+Q2-0100,Business,3,Pricing,Price went up at renewal.
+Q2-0101,Team,4,Performance,Exports timed out.
+Q2-0102,Business,5,Support,Tickets took days to get answered.
+Q2-0103,Team,1,Missing integrations,API was too limited for our workflow.
+Q2-0104,Business,2,Pricing,A competitor offered the same for less.
+Q2-0105,Starter,1,Missing integrations,API was too limited for our workflow.
+Q2-0106,Team,3,Pricing,Too expensive for what we actually use.
+Q2-0107,Starter,3,Missing integrations,No Salesforce sync.
+Q2-0108,Starter,5,Performance,Exports timed out.
+Q2-0109,Business,1,Other,Budget freeze.
+Q2-0110,Team,5,Support,Hard to reach a human.
+Q2-0111,Business,3,Other,Budget freeze.
+Q2-0112,Business,1,Onboarding,Took weeks before the team used it daily.
+Q2-0113,Business,2,Other,Company was acquired.
+Q2-0114,Team,5,Pricing,A competitor offered the same for less.
+Q2-0115,Starter,5,Pricing,Price went up at renewal.
+Q2-0116,Business,3,Performance,Dashboards were slow to load.
+Q2-0117,Team,4,Other,Budget freeze.
+Q2-0118,Team,5,Support,Support couldn't solve our issue.
+Q2-0119,Team,1,Other,Moved to an in-house tool.
+Q2-0120,Starter,2,Missing integrations,Couldn't connect our data warehouse.
+Q2-0121,Business,3,Other,Budget freeze.
+Q2-0122,Business,2,Missing integrations,Couldn't connect our data warehouse.
+Q2-0123,Starter,2,Pricing,Too expensive for what we actually use.
+Q2-0124,Team,1,Other,Moved to an in-house tool.
+Q2-0125,Business,5,Other,Budget freeze.
+Q2-0126,Team,5,Other,Budget freeze.
+Q2-0127,Starter,3,Onboarding,The new setup flow was confusing.
+Q2-0128,Starter,2,Support,Tickets took days to get answered.
+Q2-0129,Business,3,Missing integrations,No Salesforce sync.
+Q2-0130,Starter,3,Other,Company was acquired.
+Q2-0131,Team,5,Missing integrations,API was too limited for our workflow.
+Q2-0132,Team,4,Support,Hard to reach a human.
+Q2-0133,Starter,2,Other,Company was acquired.
+Q2-0134,Team,2,Pricing,Too expensive for what we actually use.
+Q2-0135,Business,3,Support,Tickets took days to get answered.
+Q2-0136,Business,1,Support,Support couldn't solve our issue.
+Q2-0137,Team,5,Other,Budget freeze.
+Q2-0138,Starter,3,Pricing,Too expensive for what we actually use.
+Q2-0139,Starter,5,Pricing,Too expensive for what we actually use.
+Q2-0140,Team,4,Support,Tickets took days to get answered.
+Q2-0141,Starter,5,Onboarding,Took weeks before the team used it daily.
+Q2-0142,Starter,5,Support,Tickets took days to get answered.
+Q2-0143,Starter,5,Other,Project was cancelled.
+Q2-0144,Business,4,Performance,Exports timed out.
+Q2-0145,Business,2,Support,Tickets took days to get answered.
+Q2-0146,Team,1,Other,Project was cancelled.
+Q2-0147,Starter,4,Other,Project was cancelled.
+Q2-0148,Starter,1,Missing integrations,Needed a Slack integration.
+Q2-0149,Starter,5,Performance,Exports timed out.
+Q2-0150,Business,4,Pricing,Couldn't justify the cost to finance.
+Q2-0151,Starter,1,Other,Project was cancelled.
+Q2-0152,Team,2,Missing integrations,API was too limited for our workflow.
+Q2-0153,Team,5,Performance,App lagged with large files.
+Q2-0154,Starter,3,Other,Company was acquired.
+Q2-0155,Team,3,Pricing,A competitor offered the same for less.
+Q2-0156,Starter,3,Other,Company was acquired.
+Q2-0157,Team,3,Support,Hard to reach a human.
+Q2-0158,Starter,4,Missing integrations,Needed a Slack integration.
+Q2-0159,Team,1,Support,Support couldn't solve our issue.
+Q2-0160,Team,4,Onboarding,We never finished onboarding.
+Q2-0161,Business,1,Other,Moved to an in-house tool.
+Q2-0162,Business,3,Pricing,Price went up at renewal.
+Q2-0163,Team,5,Support,Hard to reach a human.
+Q2-0164,Business,5,Missing integrations,No Salesforce sync.
+Q2-0165,Team,5,Support,Hard to reach a human.
+Q2-0166,Team,2,Pricing,Too expensive for what we actually use.
+Q2-0167,Business,3,Support,Tickets took days to get answered.
+Q2-0168,Business,2,Other,Project was cancelled.
+Q2-0169,Business,4,Onboarding,We never finished onboarding.
+Q2-0170,Team,1,Support,Support couldn't solve our issue.
+Q2-0171,Business,3,Missing integrations,API was too limited for our workflow.
+Q2-0172,Team,2,Support,Support couldn't solve our issue.
+Q2-0173,Starter,3,Missing integrations,API was too limited for our workflow.
+Q2-0174,Business,4,Other,Moved to an in-house tool.
+Q2-0175,Starter,1,Onboarding,No one showed us how to import our data.
+Q2-0176,Starter,5,Pricing,Price went up at renewal.
+Q2-0177,Team,3,Missing integrations,No Salesforce sync.
+Q2-0178,Business,4,Pricing,Couldn't justify the cost to finance.
+Q2-0179,Team,2,Performance,Dashboards were slow to load.
+Q2-0180,Business,1,Performance,App lagged with large files.
+Q2-0181,Team,1,Performance,Exports timed out.
+Q2-0182,Starter,4,Other,Project was cancelled.
+Q2-0183,Starter,4,Support,Hard to reach a human.
+Q2-0184,Business,2,Other,Moved to an in-house tool.
+Q2-0185,Team,3,Onboarding,Took weeks before the team used it daily.
+Q2-0186,Starter,5,Pricing,Too expensive for what we actually use.
+Q2-0187,Starter,3,Other,Moved to an in-house tool.
+Q2-0188,Team,1,Onboarding,Setup checklist didn't match the app.
+Q2-0189,Starter,3,Missing integrations,Needed a Slack integration.
+Q2-0190,Business,2,Pricing,We were paying for features nobody touched.
+Q2-0191,Starter,3,Missing integrations,API was too limited for our workflow.
+Q2-0192,Team,5,Other,Project was cancelled.
+Q2-0193,Starter,4,Missing integrations,Couldn't connect our data warehouse.
+Q2-0194,Business,3,Pricing,Couldn't justify the cost to finance.
+Q2-0195,Team,3,Support,Support couldn't solve our issue.
+Q2-0196,Team,3,Missing integrations,Couldn't connect our data warehouse.
+Q2-0197,Team,4,Other,Company was acquired.
+Q2-0198,Starter,5,Performance,Dashboards were slow to load.
+Q2-0199,Starter,2,Pricing,Couldn't justify the cost to finance.
+Q2-0200,Team,3,Support,Tickets took days to get answered.
+Q2-0201,Business,2,Pricing,Price went up at renewal.
+Q2-0202,Business,5,Pricing,Price went up at renewal.
+Q2-0203,Team,2,Onboarding,Setup checklist didn't match the app.
+Q2-0204,Team,3,Pricing,Price went up at renewal.
+Q2-0205,Team,5,Onboarding,Took weeks before the team used it daily.
+Q2-0206,Business,1,Other,Project was cancelled.
+Q2-0207,Starter,4,Pricing,Too expensive for what we actually use.
+Q2-0208,Starter,3,Performance,App lagged with large files.
+Q2-0209,Business,4,Other,Company was acquired.
+Q2-0210,Business,2,Missing integrations,Couldn't connect our data warehouse.
+Q2-0211,Business,4,Pricing,Couldn't justify the cost to finance.
+Q2-0212,Business,5,Missing integrations,Needed a Slack integration.
+Q2-0213,Business,1,Other,Budget freeze.
+Q2-0214,Team,2,Other,Company was acquired.
+Q2-0215,Business,3,Pricing,Couldn't justify the cost to finance.
+Q2-0216,Business,4,Performance,App lagged with large files.
+Q2-0217,Team,2,Missing integrations,Couldn't connect our data warehouse.
+Q2-0218,Business,5,Support,Tickets took days to get answered.
+Q2-0219,Business,4,Onboarding,The new setup flow was confusing.
+Q2-0220,Starter,2,Performance,Exports timed out.
+Q2-0221,Starter,5,Onboarding,We never finished onboarding.
+Q2-0222,Starter,5,Missing integrations,No Salesforce sync.
+Q2-0223,Business,4,Missing integrations,No Salesforce sync.
+Q2-0224,Business,3,Other,Company was acquired.
+Q2-0225,Starter,5,Missing integrations,Couldn't connect our data warehouse.
+Q2-0226,Starter,2,Support,Support couldn't solve our issue.
+Q2-0227,Team,5,Onboarding,The new setup flow was confusing.
+Q2-0228,Business,5,Support,Hard to reach a human.
+Q2-0229,Team,3,Pricing,Couldn't justify the cost to finance.
+Q2-0230,Starter,5,Pricing,Price went up at renewal.
+Q2-0231,Team,3,Pricing,Couldn't justify the cost to finance.
+Q2-0232,Starter,2,Onboarding,The new setup flow was confusing.
+Q2-0233,Team,5,Pricing,Couldn't justify the cost to finance.
+Q2-0234,Team,5,Onboarding,Setup checklist didn't match the app.
+Q2-0235,Starter,2,Pricing,Price went up at renewal.
+Q2-0236,Team,5,Performance,Exports timed out.
+Q2-0237,Business,1,Support,Hard to reach a human.
+Q2-0238,Team,5,Pricing,A competitor offered the same for less.
+Q2-0239,Business,4,Onboarding,The new setup flow was confusing.
+Q2-0240,Starter,4,Other,Budget freeze.
+Q2-0241,Business,4,Onboarding,Setup checklist didn't match the app.
+Q2-0242,Business,5,Missing integrations,No Salesforce sync.
+Q2-0243,Team,2,Support,Tickets took days to get answered.
+Q2-0244,Starter,4,Other,Budget freeze.
+Q2-0245,Starter,1,Missing integrations,API was too limited for our workflow.
+Q2-0246,Team,2,Missing integrations,API was too limited for our workflow.
+Q2-0247,Business,1,Other,Budget freeze.
+Q2-0248,Starter,4,Other,Moved to an in-house tool.
+Q2-0249,Business,2,Pricing,Price went up at renewal.
+Q2-0250,Starter,2,Missing integrations,No Salesforce sync.
+Q2-0251,Team,2,Support,Hard to reach a human.
+Q2-0252,Business,2,Other,Budget freeze.
+Q2-0253,Starter,2,Missing integrations,No Salesforce sync.
+Q2-0254,Business,5,Other,Budget freeze.
+Q2-0255,Starter,1,Onboarding,The new setup flow was confusing.
+Q2-0256,Team,1,Other,Company was acquired.
+Q2-0257,Business,2,Other,Company was acquired.
+Q2-0258,Starter,5,Other,Budget freeze.
+Q2-0259,Team,4,Onboarding,No one showed us how to import our data.
+Q2-0260,Team,5,Onboarding,We never finished onboarding.
+Q2-0261,Starter,4,Onboarding,Took weeks before the team used it daily.
+Q2-0262,Business,2,Other,Moved to an in-house tool.
+Q2-0263,Business,4,Pricing,Price went up at renewal.
+Q2-0264,Starter,2,Other,Project was cancelled.
+Q2-0265,Starter,1,Performance,Exports timed out.
+Q2-0266,Starter,2,Missing integrations,No Salesforce sync.
+Q2-0267,Team,4,Pricing,Price went up at renewal.
+Q2-0268,Business,3,Support,Hard to reach a human.
+Q2-0269,Starter,1,Missing integrations,API was too limited for our workflow.
+Q2-0270,Starter,5,Other,Moved to an in-house tool.
+Q2-0271,Starter,5,Pricing,Price went up at renewal.
+Q2-0272,Starter,2,Pricing,We were paying for features nobody touched.
+Q2-0273,Starter,2,Pricing,Too expensive for what we actually use.
+Q2-0274,Business,1,Performance,Dashboards were slow to load.
+Q2-0275,Team,2,Pricing,A competitor offered the same for less.
+Q2-0276,Team,3,Other,Moved to an in-house tool.
+Q2-0277,Business,1,Support,Tickets took days to get answered.
+Q2-0278,Starter,2,Missing integrations,No Salesforce sync.
+Q2-0279,Starter,4,Other,Budget freeze.
+Q2-0280,Team,4,Other,Company was acquired.
+Q2-0281,Business,3,Other,Moved to an in-house tool.
+Q2-0282,Starter,1,Missing integrations,API was too limited for our workflow.
+Q2-0283,Team,2,Pricing,A competitor offered the same for less.
+Q2-0284,Team,5,Other,Moved to an in-house tool.
+Q2-0285,Business,2,Pricing,Too expensive for what we actually use.
+Q2-0286,Business,5,Pricing,Price went up at renewal.
+Q2-0287,Business,3,Pricing,We were paying for features nobody touched.
+Q2-0288,Team,2,Pricing,Couldn't justify the cost to finance.
+Q2-0289,Business,3,Other,Project was cancelled.
+Q2-0290,Team,2,Missing integrations,Needed a Slack integration.
+Q2-0291,Business,5,Onboarding,Took weeks before the team used it daily.
+Q2-0292,Starter,2,Other,Project was cancelled.
+Q2-0293,Starter,2,Other,Project was cancelled.
+Q2-0294,Starter,4,Onboarding,We never finished onboarding.
+Q2-0295,Business,2,Pricing,A competitor offered the same for less.
+Q2-0296,Team,2,Performance,Dashboards were slow to load.
+Q2-0297,Starter,3,Pricing,A competitor offered the same for less.
+Q2-0298,Team,4,Missing integrations,Couldn't connect our data warehouse.
+Q2-0299,Starter,2,Performance,App lagged with large files.
+Q2-0300,Team,2,Other,Project was cancelled.
+Q2-0301,Starter,3,Other,Budget freeze.
+Q2-0302,Business,1,Onboarding,The new setup flow was confusing.
+Q2-0303,Team,1,Other,Moved to an in-house tool.
+Q2-0304,Business,5,Pricing,Too expensive for what we actually use.
+Q2-0305,Business,2,Performance,App lagged with large files.
+Q2-0306,Business,2,Missing integrations,No Salesforce sync.
+Q2-0307,Business,1,Support,Support couldn't solve our issue.
+Q2-0308,Business,2,Other,Budget freeze.
+Q2-0309,Team,5,Onboarding,No one showed us how to import our data.
+Q2-0310,Business,2,Support,Support couldn't solve our issue.
+Q2-0311,Team,1,Other,Project was cancelled.
+Q2-0312,Team,5,Missing integrations,Needed a Slack integration.
+Q2-0313,Business,1,Support,Support couldn't solve our issue.
+Q2-0314,Team,5,Other,Project was cancelled.
+Q2-0315,Starter,3,Pricing,Price went up at renewal.
+Q2-0316,Business,5,Pricing,A competitor offered the same for less.
+Q2-0317,Starter,1,Other,Moved to an in-house tool.
+Q2-0318,Team,5,Other,Budget freeze.
+Q2-0319,Team,5,Support,Support couldn't solve our issue.
+Q2-0320,Team,2,Pricing,We were paying for features nobody touched.
+Q2-0321,Business,5,Pricing,We were paying for features nobody touched.
+Q2-0322,Business,5,Support,Tickets took days to get answered.
+Q2-0323,Team,5,Other,Project was cancelled.
+Q2-0324,Starter,3,Onboarding,Setup checklist didn't match the app.
+Q2-0325,Team,3,Pricing,Price went up at renewal.
+Q2-0326,Team,2,Missing integrations,No Salesforce sync.
+Q2-0327,Team,2,Pricing,Couldn't justify the cost to finance.
+Q2-0328,Starter,3,Missing integrations,Needed a Slack integration.
+Q2-0329,Business,2,Pricing,A competitor offered the same for less.
+Q2-0330,Business,5,Pricing,Price went up at renewal.
+Q2-0331,Starter,4,Other,Company was acquired.
+Q2-0332,Business,3,Support,Tickets took days to get answered.
+Q2-0333,Starter,2,Pricing,Too expensive for what we actually use.
+Q2-0334,Business,4,Missing integrations,Couldn't connect our data warehouse.
+Q2-0335,Team,2,Performance,App lagged with large files.
+Q2-0336,Team,2,Other,Budget freeze.
+Q2-0337,Starter,4,Support,Support couldn't solve our issue.
+Q2-0338,Business,3,Missing integrations,Needed a Slack integration.
+Q2-0339,Business,3,Other,Moved to an in-house tool.
+Q2-0340,Business,4,Pricing,Price went up at renewal.
+Q2-0341,Business,2,Other,Budget freeze.
+Q2-0342,Business,5,Other,Budget freeze.
+Q2-0343,Team,1,Missing integrations,Couldn't connect our data warehouse.
+Q2-0344,Starter,2,Pricing,A competitor offered the same for less.
+Q2-0345,Starter,1,Missing integrations,Needed a Slack integration.
+Q2-0346,Business,4,Other,Moved to an in-house tool.
+Q2-0347,Business,5,Pricing,Too expensive for what we actually use.
+Q2-0348,Team,4,Other,Project was cancelled.
+Q2-0349,Business,3,Missing integrations,Needed a Slack integration.
+Q2-0350,Business,2,Other,Project was cancelled.
+Q2-0351,Team,2,Performance,Dashboards were slow to load.
+Q2-0352,Team,3,Pricing,Price went up at renewal.
+Q2-0353,Team,5,Pricing,Too expensive for what we actually use.
+Q2-0354,Starter,2,Pricing,Couldn't justify the cost to finance.
+Q2-0355,Starter,4,Support,Support couldn't solve our issue.
+Q2-0356,Team,1,Other,Budget freeze.
+Q2-0357,Starter,4,Performance,Exports timed out.
+Q2-0358,Starter,3,Onboarding,No one showed us how to import our data.
+Q2-0359,Starter,4,Other,Project was cancelled.
+Q2-0360,Team,4,Missing integrations,API was too limited for our workflow.
+Q2-0361,Business,3,Pricing,Price went up at renewal.
+Q2-0362,Team,5,Pricing,Couldn't justify the cost to finance.
+Q2-0363,Starter,3,Pricing,Price went up at renewal.
+Q2-0364,Team,3,Pricing,Couldn't justify the cost to finance.
+Q2-0365,Business,5,Pricing,We were paying for features nobody touched.
+Q2-0366,Team,4,Other,Project was cancelled.
+Q2-0367,Business,3,Pricing,We were paying for features nobody touched.
+Q2-0368,Business,5,Onboarding,No one showed us how to import our data.
+Q2-0369,Business,2,Onboarding,The new setup flow was confusing.
+Q2-0370,Team,2,Other,Company was acquired.
+Q2-0371,Starter,5,Support,Tickets took days to get answered.
+Q2-0372,Starter,3,Missing integrations,Needed a Slack integration.
+Q2-0373,Business,1,Other,Budget freeze.
+Q2-0374,Team,1,Missing integrations,Couldn't connect our data warehouse.
+Q2-0375,Team,1,Support,Hard to reach a human.
+Q2-0376,Starter,2,Pricing,Couldn't justify the cost to finance.
+Q2-0377,Team,5,Pricing,We were paying for features nobody touched.
+Q2-0378,Business,4,Performance,App lagged with large files.
+Q2-0379,Starter,2,Pricing,Too expensive for what we actually use.
+Q2-0380,Starter,3,Other,Moved to an in-house tool.
+Q2-0381,Business,3,Pricing,Too expensive for what we actually use.
+Q2-0382,Business,1,Other,Project was cancelled.
+Q2-0383,Team,3,Missing integrations,Couldn't connect our data warehouse.
+Q2-0384,Team,5,Pricing,Couldn't justify the cost to finance.
+Q2-0385,Starter,2,Pricing,A competitor offered the same for less.
+Q2-0386,Starter,5,Performance,App lagged with large files.
+Q2-0387,Starter,5,Onboarding,Setup checklist didn't match the app.
+Q2-0388,Team,4,Pricing,Price went up at renewal.
+Q2-0389,Starter,3,Other,Moved to an in-house tool.
+Q2-0390,Team,2,Other,Company was acquired.
+Q2-0391,Team,2,Missing integrations,No Salesforce sync.
+Q2-0392,Business,2,Pricing,A competitor offered the same for less.
+Q2-0393,Team,2,Missing integrations,Couldn't connect our data warehouse.
+Q2-0394,Starter,3,Pricing,Too expensive for what we actually use.
+Q2-0395,Team,3,Other,Budget freeze.
+Q2-0396,Team,1,Other,Company was acquired.
+Q2-0397,Starter,2,Support,Support couldn't solve our issue.
+Q2-0398,Starter,2,Pricing,Too expensive for what we actually use.
+Q2-0399,Business,2,Other,Project was cancelled.
+Q2-0400,Starter,2,Missing integrations,Needed a Slack integration.
+Q2-0401,Team,4,Pricing,We were paying for features nobody touched.
+Q2-0402,Business,4,Onboarding,No one showed us how to import our data.
+Q2-0403,Starter,5,Pricing,Too expensive for what we actually use.
+Q2-0404,Team,3,Missing integrations,Needed a Slack integration.
+Q2-0405,Team,4,Pricing,Couldn't justify the cost to finance.
+Q2-0406,Team,3,Pricing,A competitor offered the same for less.
+Q2-0407,Team,4,Pricing,We were paying for features nobody touched.
+Q2-0408,Team,5,Pricing,A competitor offered the same for less.
+Q2-0409,Business,3,Pricing,Too expensive for what we actually use.
+Q2-0410,Starter,5,Other,Moved to an in-house tool.
+Q2-0411,Business,3,Other,Moved to an in-house tool.
+Q2-0412,Business,3,Other,Moved to an in-house tool.

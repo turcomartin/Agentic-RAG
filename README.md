@@ -29,7 +29,7 @@ The agent runs a tool-use loop with a small set of file-system tools:
 | `read_file`   | Read a file, or a line range within it      |
 | `search`      | Full-text or pattern search across files    |
 | `file_info`   | Size, type, and modified date for a path    |
-| `render_chart`| Show a bar, line or area chart inside the answer |
+| `render_chart`| Show a Vega-Lite chart (line, bar, histogram, box plot, pie, scatter, heatmap, layered) inside the answer |
 
 `read_file` reads text, code, CSV and JSON; PDFs and images (sent to Claude as document and image blocks); and Word, Excel and PowerPoint files (their text is extracted on the server, because the API does not accept those formats).
 

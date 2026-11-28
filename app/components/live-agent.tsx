@@ -235,13 +235,17 @@ export function useAgentChat({
             sentRef.current = [...new Set([...(ev.restarted ? [] : sentRef.current), ...(ev.restarted ? context : newFiles)])];
             setSentFiles(sentRef.current);
             break;
-          case "chart":
+          case "chart": {
+            // The server already checked the spec; check again so the page never trusts the stream alone.
+            const parsed = parseChart(ev.spec);
+            if (!("spec" in parsed)) break;
             update(id, (t) =>
               t.charts.some((c) => c.id === ev.id)
                 ? t
-                : { ...t, charts: [...t.charts, { id: ev.id, spec: ev.spec }], order: [...t.order, `c:${ev.id}`] },
+                : { ...t, charts: [...t.charts, { id: ev.id, spec: parsed.spec }], order: [...t.order, `c:${ev.id}`] },
             );
             break;
+          }
           case "status":
             update(id, (t) => ({ ...t, status: ev.text }));
             break;

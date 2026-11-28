@@ -1,53 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import type { ChartSpec, ValueFormat } from "~/data/chart";
+import { chartCsv, chartTable, type ChartSpec, type VegaLiteSpec } from "~/data/chart";
 
 /**
- * Inline chart for agent answers. Renders a validated ChartSpec as SVG:
- * one value axis, thin marks, hairline grid, legend for 2+ series, hover
- * tooltips, and a table view (also the accessible fallback).
- * Colors are the validated categorical palette, in fixed slot order.
+ * Inline chart for agent answers. The plot is a validated Vega-Lite spec,
+ * drawn by vega-embed as SVG. The card around it (title, subtitle, table
+ * view, CSV download, source links) is ours.
+ *
+ * Vega is loaded only in the browser, on first chart, with a dynamic import,
+ * so it is not in the server render or the initial bundle. Expressions run
+ * through vega-interpreter (no eval, CSP-safe) and the loader refuses every
+ * fetch, so a spec can only use its inline rows.
+ *
+ * The look comes from one Vega config built from the CSS variables of the
+ * card (validated palette in fixed slot order, text inks, grid, body font).
+ * It is rebuilt when the theme changes.
  */
 
-const H = 260;
-const PAD = { top: 12, right: 16, bottom: 34, left: 52 };
-
-function niceStep(range: number, count: number) {
-  const raw = range / Math.max(1, count);
-  const mag = 10 ** Math.floor(Math.log10(raw || 1));
-  const n = raw / mag;
-  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
-}
-
-function niceScale(min: number, max: number, count = 4) {
-  if (min === max) max = min + 1;
-  const step = niceStep(max - min, count);
-  const lo = Math.floor(min / step) * step;
-  const hi = Math.ceil(max / step) * step;
-  const ticks: number[] = [];
-  for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Number(v.toFixed(10)));
-  return { lo, hi, ticks };
-}
-
-function compact(n: number) {
-  const a = Math.abs(n);
-  if (a >= 1e9) return `${+(n / 1e9).toFixed(1)}B`;
-  if (a >= 1e6) return `${+(n / 1e6).toFixed(1)}M`;
-  if (a >= 1e4) return `${+(n / 1e3).toFixed(1)}K`;
-  return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-}
-
-export function formatValue(v: number | null, f: ValueFormat, axis = false) {
-  if (v === null) return "—";
-  const body = axis ? compact(v) : v.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  return f === "percent" ? `${body}%` : f === "currency" ? `$${body}` : body;
-}
-
-function toCsv(spec: ChartSpec) {
-  const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const head = [spec.xLabel ?? "Category", ...spec.series.map((s) => s.name)].map(cell).join(",");
-  const rows = spec.categories.map((c, i) => [cell(c), ...spec.series.map((s) => (s.values[i] ?? "").toString())].join(","));
-  return [head, ...rows].join("\n");
+type Vega = {
+  embed: typeof import("vega-embed").default;
+  vega: typeof import("vega-embed").vega;
+  expr: typeof import("vega-interpreter").expressionInterpreter;
+};
+let vegaPromise: Promise<Vega> | null = null;
+function loadVega() {
+  vegaPromise ??= Promise.all([import("vega-embed"), import("vega-interpreter")]).then(([e, i]) => ({
+    embed: e.default,
+    vega: e.vega,
+    expr: i.expressionInterpreter,
+  }));
+  return vegaPromise;
 }
 
 const sourceHref = (p: string) => {
@@ -56,252 +38,163 @@ const sourceHref = (p: string) => {
   return `/files/view?path=${encodeURIComponent(path)}${lines ? `&lines=${lines}` : ""}${frag?.startsWith("page=") ? `&${frag}` : ""}`;
 };
 
-export function AgentChart({ spec }: { spec: ChartSpec }) {
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(640);
-  const [hover, setHover] = useState<number | null>(null);
-  const [showTable, setShowTable] = useState(false);
+const formatCell = (v: unknown) =>
+  v === null || v === undefined ? "—" : typeof v === "number" ? v.toLocaleString("en-US", { maximumFractionDigits: 2 }) : String(v);
 
+/** Read the theme from CSS variables on the chart card. */
+function themeConfig(el: HTMLElement) {
+  const cs = getComputedStyle(el);
+  const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
+  const series = Array.from({ length: 8 }, (_, i) => v(`--series-${i + 1}`, "#257de0"));
+  const text = v("--text", "#17191e");
+  const ink2 = v("--viz-ink-2", "#666666");
+  const grid = v("--viz-grid", "#e7e7e7");
+  const axis = v("--viz-axis", "#c2c2c2");
+  const surface = v("--surface", "#ffffff");
+  const font = v("--font-body", "system-ui, sans-serif");
+  const seq = [v("--viz-seq-0", "#e3eefb"), series[0]];
+  const bands = [v("--viz-band-1", "#f0f0ec"), v("--viz-band-2", "#e2e2dc"), v("--viz-band-3", "#d0d0c8")];
+  const label = { labelFont: font, labelFontSize: 11, labelColor: ink2, titleFont: font, titleFontSize: 11, titleColor: ink2, titleFontWeight: 500 };
+  return {
+    background: "transparent",
+    font,
+    padding: { top: 4, right: 8, bottom: 4, left: 4 },
+    autosize: { type: "fit-x", contains: "padding" },
+    view: { stroke: null, continuousHeight: 240, discreteHeight: { step: 28 } },
+    axis: { ...label, domainColor: axis, tickColor: axis, gridColor: grid, gridWidth: 1, labelPadding: 6, titlePadding: 8, labelLimit: 160 },
+    axisBand: { grid: false, ticks: false },
+    axisX: { labelAngle: 0, labelOverlap: "greedy", labelLimit: 100 },
+    axisY: { domain: false, ticks: false },
+    legend: { ...label, labelColor: ink2, orient: "top", direction: "horizontal", symbolSize: 80, symbolStrokeWidth: 2, columnPadding: 16, labelLimit: 200 },
+    header: { labelFont: font, labelColor: ink2, titleFont: font, titleColor: ink2 },
+    title: { font, color: text, subtitleColor: ink2, anchor: "start" },
+    text: { font, color: ink2, fontSize: 11 },
+    range: { category: series, ramp: seq, heatmap: seq, ordinal: bands, diverging: [series[0], grid, series[1]] },
+    mark: { color: series[0], tooltip: true },
+    bar: { cornerRadiusEnd: 4, binSpacing: 2, discreteBandSize: { band: 0.7 }, stroke: surface, strokeWidth: 1 }, // 2px surface gap between stacked segments
+    scale: { bandPaddingInner: 0.3, bandPaddingOuter: 0.15, barBandPaddingInner: 0.3 },
+    line: { strokeWidth: 2, strokeCap: "round", strokeJoin: "round", point: { opacity: 0, size: 200 } },
+    point: { size: 64, filled: true, stroke: surface, strokeWidth: 2, strokeOpacity: 1 },
+    circle: { size: 64, stroke: surface, strokeWidth: 2 },
+    arc: { stroke: surface, strokeWidth: 2 },
+    rect: { stroke: null },
+    tick: { thickness: 2 },
+    rule: { color: axis },
+    boxplot: { size: 20, box: { cornerRadius: 2 }, median: { color: surface, strokeWidth: 2 }, rule: { color: ink2 }, outliers: { size: 30, stroke: ink2, fill: null } },
+  };
+}
+
+const UNIT_KEYS = ["layer", "hconcat", "vconcat", "concat", "facet", "repeat"];
+
+/** Our spec for one render: responsive width, bar thickness capped at 24px. */
+function prepare(spec: VegaLiteSpec, containerWidth: number, description: string): VegaLiteSpec {
+  const s: VegaLiteSpec = structuredClone(spec);
+  s.description = description;
+  const isConcat = ["hconcat", "vconcat", "concat", "facet", "repeat"].some((k) => k in s);
+  if (!isConcat) s.width = "container";
+  // Vertical bars on a discrete x get a pixel width so they stay thin on wide screens.
+  const capBars = (unit: Record<string, unknown>, inherited?: Record<string, unknown>) => {
+    const enc = { ...(inherited ?? {}), ...((unit.encoding as Record<string, unknown>) ?? {}) };
+    const markType = typeof unit.mark === "string" ? unit.mark : (unit.mark as { type?: string } | undefined)?.type;
+    if (markType !== "bar") return;
+    const x = enc.x as { type?: string; field?: string; bin?: unknown } | undefined;
+    if (!x || (x.type !== "nominal" && x.type !== "ordinal") || x.bin || enc.xOffset) return;
+    const rows = (((unit.data ?? s.data) as { values?: Record<string, unknown>[] }) ?? {}).values ?? [];
+    const n = new Set(rows.map((r) => (r && typeof r === "object" ? r[x.field ?? ""] : r))).size || 1;
+    const band = (containerWidth - 60) / n;
+    const px = Math.max(2, Math.min(24, band * 0.7));
+    unit.mark = typeof unit.mark === "string" ? { type: "bar", width: px } : { ...(unit.mark as object), width: (unit.mark as { width?: unknown }).width ?? px };
+  };
+  if (Array.isArray(s.layer)) for (const l of s.layer) capBars(l as Record<string, unknown>, s.encoding as Record<string, unknown>);
+  else if (!UNIT_KEYS.some((k) => k in s)) capBars(s);
+  return s;
+}
+
+export function AgentChart({ spec }: { spec: ChartSpec }) {
+  const cardRef = useRef<HTMLElement>(null);
+  const plotRef = useRef<HTMLDivElement>(null);
+  const [showTable, setShowTable] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [theme, setTheme] = useState(0);
+  const [width, setWidth] = useState(0);
+
+  const table = useMemo(() => chartTable(spec), [spec]);
+  const csv = useMemo(() => chartCsv(spec), [spec]);
+  const describe = `${spec.title}. Chart with ${table.rows.length} data rows. Use “Show table” for the values.`;
+
+  // Re-render when the theme changes (the toggle sets data-theme on <html>).
   useEffect(() => {
-    const el = wrapRef.current;
+    const mo = new MutationObserver(() => setTheme((t) => t + 1));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    return () => mo.disconnect();
+  }, []);
+
+  // Track width in steps, so bar caps follow the layout without re-rendering on every pixel.
+  useEffect(() => {
+    const el = plotRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(260, Math.floor(e.contentRect.width))));
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.round(e.contentRect.width / 40) * 40;
+      if (w > 0) setWidth((old) => (old === w ? old : w));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const { chartType, categories, series, valueFormat } = spec;
-  const horizontal = chartType === "horizontal_bar";
-  const stacked = chartType === "stacked_bar";
-  const isLine = chartType === "line" || chartType === "area";
-  const n = categories.length;
-
-  const height = horizontal ? Math.max(H, n * Math.max(22, series.length * 12) + PAD.top + PAD.bottom) : H;
-  const padLeft = horizontal ? Math.min(160, 16 + Math.max(...categories.map((c) => c.length)) * 6.5) : PAD.left;
-  const plotW = width - padLeft - PAD.right;
-  const plotH = height - PAD.top - PAD.bottom;
-
-  const scale = useMemo(() => {
-    const vals: number[] = [];
-    if (stacked) {
-      categories.forEach((_, i) => vals.push(series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0)));
-    } else {
-      for (const s of series) for (const v of s.values) if (v !== null) vals.push(v);
-    }
-    const min = Math.min(0, ...vals);
-    const max = Math.max(0, ...vals);
-    return niceScale(min, max);
-  }, [spec]);
-
-  const len = horizontal ? plotW : plotH;
-  const pos = (v: number) => ((v - scale.lo) / (scale.hi - scale.lo)) * len; // distance from the low end
-  const zero = pos(0);
-  const band = (horizontal ? plotH : plotW) / n;
-  const center = (i: number) => (isLine ? (n === 1 ? plotW / 2 : (i * plotW) / (n - 1)) : i * band + band / 2);
-
-  // Bar geometry: grouped bars share the band; each bar at most 24px thick.
-  const groups = stacked ? 1 : series.length;
-  const barT = Math.max(2, Math.min(24, (band * 0.72 - (groups - 1) * 2) / groups));
-  const groupW = groups * barT + (groups - 1) * 2;
-
-  /** Bar path with a 4px rounded data end and a square baseline end. */
-  function barPath(i: number, si: number, from: number, to: number) {
-    const c = center(i) - groupW / 2 + (stacked ? 0 : si * (barT + 2));
-    const a = Math.min(from, to);
-    const b = Math.max(from, to);
-    const r = Math.min(4, (b - a) / 2, barT / 2);
-    const up = to >= from; // data end is at `to`
-    if (horizontal) {
-      const y0 = c;
-      const y1 = c + barT;
-      return up
-        ? `M${a},${y0}H${b - r}Q${b},${y0} ${b},${y0 + r}V${y1 - r}Q${b},${y1} ${b - r},${y1}H${a}Z`
-        : `M${b},${y0}H${a + r}Q${a},${y0} ${a},${y0 + r}V${y1 - r}Q${a},${y1} ${a + r},${y1}H${b}Z`;
-    }
-    const x0 = c;
-    const x1 = c + barT;
-    const Y = (d: number) => plotH - d;
-    return up
-      ? `M${x0},${Y(a)}V${Y(b) + r}Q${x0},${Y(b)} ${x0 + r},${Y(b)}H${x1 - r}Q${x1},${Y(b)} ${x1},${Y(b) + r}V${Y(a)}Z`
-      : `M${x0},${Y(b)}V${Y(a) - r}Q${x0},${Y(a)} ${x0 + r},${Y(a)}H${x1 - r}Q${x1},${Y(a)} ${x1},${Y(a) - r}V${Y(b)}Z`;
-  }
-
-  const bars: { d: string; si: number; i: number }[] = [];
-  if (!isLine) {
-    categories.forEach((_, i) => {
-      let acc = 0;
-      series.forEach((s, si) => {
-        const v = s.values[i];
-        if (v === null) return;
-        if (stacked) {
-          // 2px surface gap between stacked segments.
-          const from = pos(acc) + (acc > 0 ? 1 : 0);
-          const to = pos(acc + v) - (si < series.length - 1 && v > 0 ? 1 : 0);
-          acc += v;
-          if (to > from) bars.push({ d: barPath(i, si, from, to), si, i });
-        } else {
-          bars.push({ d: barPath(i, si, zero, pos(v)), si, i });
+  useEffect(() => {
+    const el = plotRef.current;
+    const card = cardRef.current;
+    if (!el || !card || width === 0) return;
+    let cancelled = false;
+    let finalize: (() => void) | undefined;
+    loadVega()
+      .then(async ({ embed, vega, expr }) => {
+        if (cancelled) return;
+        const loader = vega.loader();
+        const blocked = () => Promise.reject(new Error("External data is not allowed in charts."));
+        loader.load = blocked;
+        loader.sanitize = blocked;
+        loader.http = blocked;
+        loader.file = blocked;
+        const result = await embed(el, prepare(spec.vegaLite, width, describe) as never, {
+          mode: "vega-lite",
+          renderer: "svg",
+          actions: false,
+          ast: true,
+          expr,
+          loader,
+          config: themeConfig(card) as never,
+          tooltip: { theme: "lupi", offsetX: 12, offsetY: 12 },
+        });
+        if (cancelled) result.finalize();
+        else {
+          finalize = () => result.finalize();
+          setError(null);
         }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
       });
-    });
-  }
-
-  const linePts = (vals: (number | null)[]) =>
-    vals.map((v, i) => (v === null ? null : ([center(i), plotH - pos(v)] as const)));
-  const lineD = (pts: (readonly [number, number] | null)[]) => {
-    let d = "";
-    let pen = false;
-    for (const p of pts) {
-      if (!p) {
-        pen = false;
-        continue;
-      }
-      d += `${pen ? "L" : "M"}${p[0]},${p[1]}`;
-      pen = true;
-    }
-    return d;
-  };
-
-  // Show at most ~8-10 category labels along x.
-  const every = horizontal ? 1 : Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 72))));
-  const shorten = (c: string, max: number) => (c.length > max ? `${c.slice(0, max - 1)}…` : c);
-
-  function onMove(e: React.PointerEvent<SVGRectElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const t = horizontal ? e.clientY - r.top : e.clientX - r.left;
-    const i = isLine ? Math.round((t / (horizontal ? r.height : r.width)) * (n - 1)) : Math.floor(t / ((horizontal ? r.height : r.width) / n));
-    setHover(Math.max(0, Math.min(n - 1, i)));
-  }
-
-  const tipX = hover === null ? 0 : horizontal ? padLeft + plotW / 2 : padLeft + center(hover);
-  const tipY = hover === null ? 0 : horizontal ? PAD.top + center(hover) : PAD.top;
-  const describe = `${spec.title}. ${chartType.replace("_", " ")} chart of ${series.map((s) => s.name).join(", ")} across ${n} categories. Use “Show table” for the values.`;
+    return () => {
+      cancelled = true;
+      finalize?.();
+    };
+  }, [spec, theme, width]);
 
   return (
-    <figure className="viz-root card agent-chart">
+    <figure className="viz-root card agent-chart" ref={cardRef}>
       <figcaption className="chart-head">
         <span className="chart-title">{spec.title}</span>
         {spec.subtitle && <span className="small chart-sub">{spec.subtitle}</span>}
       </figcaption>
 
-      {series.length > 1 && (
-        <ul className="chart-legend small" aria-label="Legend">
-          {series.map((s, si) => (
-            <li key={si}>
-              <span aria-hidden="true" className={isLine ? "key-line" : "key-rect"} style={{ background: `var(--series-${si + 1})` }} />
-              {s.name}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div ref={wrapRef} className="chart-plot" hidden={showTable}>
-        <svg width={width} height={height} role="img" aria-label={describe}>
-          <g transform={`translate(${padLeft},${PAD.top})`}>
-            {scale.ticks.map((t) => {
-              const p = pos(t);
-              return horizontal ? (
-                <g key={t}>
-                  <line x1={p} x2={p} y1={0} y2={plotH} className="chart-grid" />
-                  <text x={p} y={plotH + 18} textAnchor="middle" className="chart-tick">
-                    {formatValue(t, valueFormat, true)}
-                  </text>
-                </g>
-              ) : (
-                <g key={t}>
-                  <line x1={0} x2={plotW} y1={plotH - p} y2={plotH - p} className={t === 0 ? "chart-axis" : "chart-grid"} />
-                  <text x={-8} y={plotH - p + 4} textAnchor="end" className="chart-tick">
-                    {formatValue(t, valueFormat, true)}
-                  </text>
-                </g>
-              );
-            })}
-            {horizontal && <line x1={zero} x2={zero} y1={0} y2={plotH} className="chart-axis" />}
-
-            {categories.map((c, i) =>
-              horizontal ? (
-                <text key={i} x={-8} y={center(i) + 4} textAnchor="end" className="chart-tick">
-                  {shorten(c, 24)}
-                </text>
-              ) : i % every === 0 ? (
-                <text key={i} x={center(i)} y={plotH + 18} textAnchor="middle" className="chart-tick">
-                  {shorten(c, 14)}
-                </text>
-              ) : null,
-            )}
-
-            {hover !== null && !horizontal && isLine && <line x1={center(hover)} x2={center(hover)} y1={0} y2={plotH} className="chart-crosshair" />}
-            {hover !== null && !isLine && (
-              <rect
-                className="chart-band"
-                x={horizontal ? 0 : hover * band}
-                y={horizontal ? hover * band : 0}
-                width={horizontal ? plotW : band}
-                height={horizontal ? band : plotH}
-              />
-            )}
-
-            {bars.map((b, k) => (
-              <path key={k} d={b.d} style={{ fill: `var(--series-${b.si + 1})` }} opacity={hover === null || hover === b.i ? 1 : 0.55} />
-            ))}
-
-            {isLine &&
-              series.map((s, si) => {
-                const pts = linePts(s.values);
-                const d = lineD(pts);
-                const first = pts.find(Boolean);
-                const last = [...pts].reverse().find(Boolean);
-                return (
-                  <g key={si}>
-                    {chartType === "area" && first && last && (
-                      <path d={`${d}L${last[0]},${plotH - zero}L${first[0]},${plotH - zero}Z`} style={{ fill: `var(--series-${si + 1})` }} opacity={0.1} />
-                    )}
-                    <path d={d} fill="none" style={{ stroke: `var(--series-${si + 1})` }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-                    {last && <circle cx={last[0]} cy={last[1]} r={4} style={{ fill: `var(--series-${si + 1})` }} className="chart-dot" />}
-                    {hover !== null && pts[hover] && (
-                      <circle cx={pts[hover]![0]} cy={pts[hover]![1]} r={4} style={{ fill: `var(--series-${si + 1})` }} className="chart-dot" />
-                    )}
-                  </g>
-                );
-              })}
-
-            {/* One hit layer: the pointer only needs to be over the category, never on a 2px line. */}
-            <rect
-              x={0}
-              y={0}
-              width={plotW}
-              height={plotH}
-              fill="transparent"
-              onPointerMove={onMove}
-              onPointerLeave={() => setHover(null)}
-            />
-          </g>
-          {spec.yLabel && !horizontal && (
-            <text x={4} y={10} className="chart-tick chart-axis-title">
-              {spec.yLabel}
-            </text>
-          )}
-        </svg>
-        {hover !== null && (
-          <div
-            className="chart-tooltip small"
-            role="status"
-            style={{
-              left: Math.min(Math.max(tipX, 90), width - 90),
-              top: tipY,
-            }}
-          >
-            <span className="chart-tooltip-cat">{categories[hover]}</span>
-            {series.map((s, si) => (
-              <span key={si} className="chart-tooltip-row">
-                <span aria-hidden="true" className="key-line" style={{ background: `var(--series-${si + 1})` }} />
-                <strong>{formatValue(s.values[hover], valueFormat)}</strong>
-                <span className="muted">{s.name}</span>
-              </span>
-            ))}
-          </div>
+      <div className="chart-plot" hidden={showTable}>
+        <div ref={plotRef} className="chart-vega" role="img" aria-label={describe} />
+        {error && (
+          <p className="small chart-error" role="status">
+            The chart could not be drawn ({error.slice(0, 160)}). Use “Show table” for the values.
+          </p>
         )}
-        {spec.xLabel && !horizontal && <p className="chart-x-title small">{spec.xLabel}</p>}
       </div>
 
       {showTable && (
@@ -309,25 +202,24 @@ export function AgentChart({ spec }: { spec: ChartSpec }) {
           <table>
             <thead>
               <tr>
-                <th>{spec.xLabel ?? "Category"}</th>
-                {series.map((s, si) => (
-                  <th key={si}>{s.name}</th>
+                {table.columns.map((c) => (
+                  <th key={c.field}>{c.title}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {categories.map((c, i) => (
+              {table.rows.slice(0, 500).map((r, i) => (
                 <tr key={i}>
-                  <td>{c}</td>
-                  {series.map((s, si) => (
-                    <td key={si} className="num">
-                      {formatValue(s.values[i], valueFormat)}
+                  {table.columns.map((c) => (
+                    <td key={c.field} className={typeof r[c.field] === "number" ? "num" : undefined}>
+                      {formatCell(r[c.field])}
                     </td>
                   ))}
                 </tr>
               ))}
             </tbody>
           </table>
+          {table.rows.length > 500 && <p className="small muted">Showing 500 of {table.rows.length} rows. Download the CSV for all rows.</p>}
         </div>
       )}
 
@@ -349,7 +241,7 @@ export function AgentChart({ spec }: { spec: ChartSpec }) {
           <button type="button" className="chip-btn" aria-pressed={showTable} onClick={() => setShowTable((t) => !t)}>
             {showTable ? "Show chart" : "Show table"}
           </button>
-          <a className="chip-btn" download={`${spec.title.replace(/[^\w-]+/g, "-").slice(0, 60) || "chart"}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(toCsv(spec))}`}>
+          <a className="chip-btn" download={`${spec.title.replace(/[^\w-]+/g, "-").slice(0, 60) || "chart"}.csv`} href={`data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`}>
             Download CSV
           </a>
         </span>

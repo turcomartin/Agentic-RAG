@@ -201,8 +201,21 @@ function ChatScreen({
       next.has(id) ? next.delete(id) : next.add(id);
       return next;
     });
-  const toggleFile = (name: string) =>
+  // Files the agent already received in this session stay in context: they can't be taken back.
+  const isLocked = (key: string) => agent.sentFiles.includes(key);
+  const toggleFile = (name: string) => {
+    if (isLocked(name)) return;
     setContext((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
+  };
+  // Show a file chip only on the message that added it (older saved chats repeat files on every turn).
+  const turnFiles = useMemo(() => {
+    const seen = new Set<string>();
+    return agent.turns.map((t) => {
+      const fresh = t.files.filter((f) => !seen.has(f));
+      fresh.forEach((f) => seen.add(f));
+      return fresh;
+    });
+  }, [agent.turns]);
 
   const suggest = (s: string) => {
     setDraft(s);
@@ -222,6 +235,7 @@ function ChatScreen({
     open,
     onToggleFolder: toggleFolder,
     context,
+    locked: agent.sentFiles,
     onToggleFile: toggleFile,
     readingFiles: [...(sim.readingFile ? [sim.readingFile] : []), ...agent.readingFiles],
   };
@@ -304,8 +318,8 @@ function ChatScreen({
                 Above is an example conversation. Anything you send from here goes to the live agent.
               </p>
             )}
-            {agent.turns.map((t) => (
-              <LiveAgentTurn key={t.id} turn={t} toneFor={toneFor} isFile={(k) => keySet.has(k)} />
+            {agent.turns.map((t, i) => (
+              <LiveAgentTurn key={t.id} turn={{ ...t, files: turnFiles[i] }} toneFor={toneFor} isFile={(k) => keySet.has(k)} />
             ))}
             <div ref={endRef} />
           </div>
@@ -332,14 +346,21 @@ function ChatScreen({
             )}
             <div className="composer-context">
               <span className="small muted">In context</span>
-              {context.map((key) => (
-                <span key={key} title={key} className={`chip chip-removable mono tone-${toneFor(key)}`}>
-                  {baseName(key)}
-                  <button type="button" aria-label={`Remove ${baseName(key)}`} onClick={() => toggleFile(key)}>
-                    <Icon name="close" size={12} strokeWidth={2.6} />
-                  </button>
-                </span>
-              ))}
+              {context.map((key) =>
+                isLocked(key) ? (
+                  <span key={key} title={`${key} — the agent already has this file in this chat`} className="chip chip-locked mono">
+                    <Icon name="check" size={12} strokeWidth={2.6} />
+                    {baseName(key)}
+                  </span>
+                ) : (
+                  <span key={key} title={`${key} — sent with your next message`} className={`chip chip-removable mono tone-${toneFor(key)}`}>
+                    {baseName(key)}
+                    <button type="button" aria-label={`Remove ${baseName(key)}`} onClick={() => toggleFile(key)}>
+                      <Icon name="close" size={12} strokeWidth={2.6} />
+                    </button>
+                  </span>
+                ),
+              )}
               {context.length === 0 && (
                 <span className="small muted">Whole library — pick files on the left to narrow it</span>
               )}

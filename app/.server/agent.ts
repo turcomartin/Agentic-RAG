@@ -216,7 +216,10 @@ export async function runAgentTurn(opts: {
   /** Agent version the chat's session was created on (saved with the chat). */
   sessionAgentVersion?: number;
   message: string;
+  /** Files new to this session. */
   context: string[];
+  /** All files in context; sent instead of `context` when a new session starts. */
+  allContext?: string[];
   title?: string;
   model?: ModelId;
   prior?: PriorTurn[];
@@ -291,7 +294,7 @@ export async function runAgentTurn(opts: {
 
   try {
     await api.beta.sessions.events.send(sessionId, {
-      events: [{ type: "user.message", content: await userMessageContent(opts.message, opts.context, isNewSession ? opts.prior ?? [] : []) }],
+      events: [{ type: "user.message", content: await userMessageContent(opts.message, isNewSession ? opts.allContext ?? opts.context : opts.context, isNewSession ? opts.prior ?? [] : []) }],
     });
     opts.emit({ type: "status", text: "Thinking" });
 

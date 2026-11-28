@@ -159,6 +159,12 @@ export function useAgentChat({
   // A session's model is fixed. Changing model starts a new session that gets the earlier turns as text.
   const sessionModel = useRef<string | undefined>(initialSessionId ? initialSessionModel : undefined);
   const sessionAgentVersion = useRef<number | undefined>(initialSessionId ? initialSessionAgentVersion : undefined);
+  // Files the current session has already received. Each file is sent once per session,
+  // so a PDF is not attached again with every message.
+  const [sentFiles, setSentFiles] = useState<string[]>(() =>
+    initialSessionId ? [...new Set(initialTurns.flatMap((t) => t.files))] : [],
+  );
+  const sentRef = useRef(sentFiles);
   const abortRef = useRef<AbortController | null>(null);
   const cbRef = useRef({ onFileCreated, onSaved });
   cbRef.current = { onFileCreated, onSaved };
@@ -197,18 +203,21 @@ export function useAgentChat({
   const send = useCallback(
     async (message: string, context: string[]) => {
       const id = Date.now();
-      turnsRef.current = [
-        ...turnsRef.current,
-        { id, message, files: context, status: "Thinking", steps: [], segments: [], charts: [], order: [], created: [], done: false },
-      ];
       // The earlier turns go along with every message. The server uses them only
       // when it starts a new session: after a model switch, an agent update, or
       // when the old session is gone.
-      const prior = turnsRef.current.slice(0, -1).map((t) => ({ message: t.message, answer: turnAnswer(t) }));
+      const prior = turnsRef.current.map((t) => ({ message: t.message, answer: turnAnswer(t) }));
       if (sessionId.current && sessionModel.current !== model) {
         sessionId.current = undefined;
         sessionAgentVersion.current = undefined;
       }
+      // A new session has seen nothing yet; send it every file in context.
+      if (!sessionId.current) sentRef.current = [];
+      const newFiles = context.filter((f) => !sentRef.current.includes(f));
+      turnsRef.current = [
+        ...turnsRef.current,
+        { id, message, files: newFiles, status: "Thinking", steps: [], segments: [], charts: [], order: [], created: [], done: false },
+      ];
       setTurnsState(turnsRef.current);
       setRunning(true);
       const controller = new AbortController();
@@ -221,6 +230,10 @@ export function useAgentChat({
             sessionId.current = ev.id;
             sessionAgentVersion.current = ev.agentVersion ?? sessionAgentVersion.current;
             if (ev.notice) update(id, (t) => ({ ...t, notice: ev.notice }));
+            // The message reached the session. After a server-side restart the new
+            // session got every file in context, not only the new ones.
+            sentRef.current = [...new Set([...(ev.restarted ? [] : sentRef.current), ...(ev.restarted ? context : newFiles)])];
+            setSentFiles(sentRef.current);
             break;
           case "chart":
             update(id, (t) =>
@@ -279,7 +292,10 @@ export function useAgentChat({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             message,
-            context,
+            // Only files this session hasn't seen. `allContext` is used if the
+            // server must start a new session (agent update, session gone).
+            context: newFiles,
+            allContext: context,
             sessionId: sessionId.current,
             sessionAgentVersion: sessionAgentVersion.current,
             title,
@@ -326,7 +342,7 @@ export function useAgentChat({
   const readingFiles =
     running && last ? last.steps.filter((s) => s.state === "running" && s.tool === "Read").map((s) => s.target) : [];
 
-  return { turns, running, send, stop, readingFiles };
+  return { turns, running, send, stop, readingFiles, sentFiles };
 }
 
 /**

@@ -152,6 +152,44 @@ export function useAgentChat({ title, onFileCreated }: { title: string; onFileCr
   return { turns, running, send, stop, readingFiles };
 }
 
+/**
+ * Reveals `target` a few characters per frame so text that arrives in one big
+ * chunk still reads as typing. Speeds up with the backlog, so it never lags far
+ * behind; shows everything at once for reduced-motion users.
+ */
+function useSmoothText(target: string) {
+  const [shown, setShown] = useState(0);
+  const targetRef = useRef(target);
+  targetRef.current = target;
+
+  useEffect(() => {
+    if (shown >= target.length) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(target.length);
+      return;
+    }
+    let last = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      // Time-based so a throttled (background) tab doesn't fall behind.
+      const frames = Math.max(1, (now - last) / 16.7);
+      last = now;
+      setShown((n) => {
+        const backlog = targetRef.current.length - n;
+        if (backlog <= 0) return n;
+        if (document.hidden) return targetRef.current.length;
+        // ~3 chars/frame minimum; large backlogs drain in well under a second.
+        return n + Math.ceil(Math.max(3, backlog / 12) * frames);
+      });
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+    // Restart only when there is new text to reveal.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, shown >= target.length]);
+
+  return target.slice(0, Math.min(shown, target.length));
+}
+
 const TOOL_ICON: Record<string, string> = {
   "Opened folder": "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   Read: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5",
@@ -173,7 +211,8 @@ export function LiveAgentTurn({ turn, toneFor }: { turn: LiveTurn; toneFor: (key
     .map((s) => s.parts.filter(Boolean).join("\n\n"))
     .filter(Boolean)
     .join("\n\n");
-  const streaming = active && turn.segments.some((s) => !s.final);
+  const visible = useSmoothText(answer);
+  const streaming = (active && turn.segments.some((s) => !s.final)) || visible.length < answer.length;
   return (
     <>
       <UserMessage files={turn.files.map((key) => ({ name: baseName(key), tone: toneFor(key) }))}>{turn.message}</UserMessage>
@@ -225,9 +264,9 @@ export function LiveAgentTurn({ turn, toneFor }: { turn: LiveTurn; toneFor: (key
             </ol>
           </details>
         )}
-        {answer && (
+        {visible && (
           <div className={streaming ? "prose markdown streaming" : "prose markdown rise"} aria-busy={streaming}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{visible}</ReactMarkdown>
           </div>
         )}
         {turn.created.map((p) => (
